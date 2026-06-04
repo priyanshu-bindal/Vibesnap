@@ -1,0 +1,532 @@
+================================================================================
+VIBESNAP — APPLICATION FLOW DOCUMENT
+Complete User Journey & Screen Navigation Map — v1.0
+================================================================================
+
+DOCUMENT OVERVIEW
+-----------------
+This document maps every user flow, screen transition, and navigation path
+in the VibeSnap app. It covers all features from authentication through content
+creation, consumption, and social interaction. Use this as the blueprint for
+implementing navigation and state transitions in Flutter.
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1.  App Navigation Structure
+2.  Authentication Flow
+3.  Home Feed Flow
+4.  Content Creation Flows
+5.  Explore & Search Flows
+6.  Reels Feed Flow
+7.  Profile Flows
+8.  Notifications Flow
+9.  Error & Edge Case Flows
+
+================================================================================
+1. APP NAVIGATION STRUCTURE
+================================================================================
+
+1.1 ROOT NAVIGATION
+--------------------
+The app uses a bottom navigation bar with 5 primary tabs. Each tab maintains
+its own navigation stack (nested navigators using go_router).
+
+  App Entry Point
+        |
+        +-- Unauthenticated --> Auth Flow (Splash -> Login/Register)
+        |
+        +-- Authenticated --> Main Shell
+              |
+              +-- Tab 1: Home       (Feed, Stories bar)
+              +-- Tab 2: Explore    (Discover grid, Search)
+              +-- Tab 3: Create     (Bottom sheet modal, not a tab screen)
+              +-- Tab 4: Reels      (Full-screen vertical reel feed)
+              +-- Tab 5: Profile    (Own profile, settings)
+
+1.2 NAVIGATION STACK OVERVIEW
+-------------------------------
++----------+---------------------+---------------------------------------------+
+| Tab      | Root Screen         | Nested Screens                              |
++----------+---------------------+---------------------------------------------+
+| Home     | HomeFeedScreen      | StoryViewerScreen, PostDetailScreen,        |
+|          |                     | UserProfileScreen, HashtagScreen,           |
+|          |                     | CommentSheet                                |
++----------+---------------------+---------------------------------------------+
+| Explore  | ExploreScreen       | SearchResultsScreen, UserProfileScreen,     |
+|          |                     | PostDetailScreen, HashtagScreen,            |
+|          |                     | LocationScreen                              |
++----------+---------------------+---------------------------------------------+
+| Create   | (Modal Sheet)       | CreatePostScreen, CreateReelScreen,         |
+|          |                     | CreateStoryScreen, FilterScreen,            |
+|          |                     | CaptionScreen                               |
++----------+---------------------+---------------------------------------------+
+| Reels    | ReelsFeedScreen     | ReelDetailScreen, UserProfileScreen,        |
+|          |                     | CommentSheet, AudioDetailScreen             |
++----------+---------------------+---------------------------------------------+
+| Profile  | OwnProfileScreen    | EditProfileScreen, FollowersScreen,         |
+|          |                     | FollowingScreen, SavedPostsScreen,          |
+|          |                     | SettingsScreen                              |
++----------+---------------------+---------------------------------------------+
+
+================================================================================
+2. AUTHENTICATION FLOW
+================================================================================
+
+2.1 APP STARTUP — SPLASH TO AUTH DECISION
+------------------------------------------
+
+  App Launch
+      |
+      v
+  SplashScreen (2.5s brand animation)
+      |
+      v
+  Check secure storage for tokens
+      |
+      +-- Token found & valid -----------------------> MainShell
+      |
+      +-- Token found but expired -> Attempt silent refresh
+      |                                  |
+      |                        Refresh success ------> MainShell
+      |                        Refresh fail ----------> LoginScreen
+      |
+      +-- No token ---------------------------------> OnboardingScreen (first)
+                                                      or LoginScreen (returning)
+
+2.2 NEW USER REGISTRATION FLOW
+--------------------------------
+  Step 1: OnboardingScreen
+          3 swipeable intro cards (brand value props) + CTA buttons
+
+  Step 2: RegisterScreen
+          Name, username, email, password fields + Sign up button
+
+  Step 3: Validation
+          Real-time field validation (username availability check via API)
+
+  Step 4: EmailVerificationScreen
+          Enter 6-digit OTP sent to email
+
+  Step 5: SetupProfileScreen
+          Upload profile photo, add bio (optional, skippable)
+
+  Step 6: InterestSelectionScreen
+          Pick 3+ categories (Photography, Travel, Food, etc.)
+
+  Step 7: SuggestedFollowsScreen
+          Follow suggested accounts based on interests
+
+  Step 8: MainShell
+          Home Feed (populated with selected interest content)
+
+2.3 RETURNING USER LOGIN FLOW
+-------------------------------
+  Step 1: LoginScreen
+          Email + password fields, 'Forgot Password', 'Sign up' link,
+          Google and Apple OAuth buttons
+
+  Step 2: Loading State
+          Haptic feedback + loading indicator during API call
+
+  Step 3a: Error Handling
+           Inline error message for wrong credentials (no screen change)
+
+  Step 3b: Success
+           JWT stored in secure storage -> navigate to MainShell
+
+2.4 PASSWORD RESET FLOW
+------------------------
+  Step 1: ForgotPasswordScreen   -> Enter registered email address
+  Step 2: Email Sent Screen      -> 'Check your email' with resend option
+  Step 3: Deep Link / OTP        -> User taps link in email or enters 6-digit OTP
+  Step 4: ResetPasswordScreen    -> Enter new password + confirm password
+  Step 5: Success                -> Redirect to LoginScreen with success toast
+
+================================================================================
+3. HOME FEED FLOW
+================================================================================
+
+3.1 HOME SCREEN LAYOUT & INTERACTIONS
+---------------------------------------
++---------------------+----------------------------+---------------------------+
+| Screen              | Key Elements               | User Actions              |
++---------------------+----------------------------+---------------------------+
+| HomeFeedScreen      | Stories bar (horiz scroll),| Scroll, pull-to-refresh,  |
+|                     | infinite post feed,        | tap story, tap post,      |
+|                     | floating action            | like, comment, share      |
++---------------------+----------------------------+---------------------------+
+| StoryViewerScreen   | Full-screen story, progress| Tap forward/back, long    |
+|                     | bars, tap to advance,      | press pause, swipe down   |
+|                     | swipe down to close        | to close, swipe L/R       |
++---------------------+----------------------------+---------------------------+
+| PostDetailScreen    | Full post image, caption,  | Pinch to zoom, like, save,|
+|                     | comments section, related  | comment, share, follow    |
++---------------------+----------------------------+---------------------------+
+| CommentBottomSheet  | Comments list, reply input,| Add comment, reply, like  |
+|                     | emoji reactions, @mentions | comment, @mention, delete |
++---------------------+----------------------------+---------------------------+
+
+3.2 STORY FLOW — DETAILED
+---------------------------
+  Step 1:  User taps story ring in HomeFeed
+           -> Opens StoryViewerScreen with first story of that user
+
+  Step 2:  Auto-advance timer
+           -> Each story segment plays for 5s (photo) or video duration
+
+  Step 3:  Tap RIGHT half of screen -> Advance to next story segment
+  Step 4:  Tap LEFT half of screen  -> Go to previous story segment
+  Step 5:  Swipe LEFT on screen     -> Move to next user's stories
+  Step 6:  Swipe RIGHT on screen    -> Move to previous user's stories
+  Step 7:  Swipe DOWN               -> Close story viewer, return to feed
+  Step 8:  Long press               -> Pause story playback
+  Step 9:  Tap React icon           -> Open emoji reaction panel
+  Step 10: Story ends (all segments)-> Auto-advance to next user OR close
+
+3.3 POST INTERACTION FLOW
+--------------------------
+  Step 1:  User sees post in feed
+           -> Post renders with image, author info, action bar
+
+  Step 2:  Double-tap on image
+           -> Heart animation at tap position, post liked (haptic feedback)
+
+  Step 3:  Tap heart icon
+           -> Toggle like (immediate optimistic UI update + API call)
+
+  Step 4:  Tap comment icon
+           -> CommentBottomSheet slides up (70% screen height)
+
+  Step 5:  Tap bookmark icon
+           -> Post saved to collection (icon fills, toast confirms)
+
+  Step 6:  Tap share icon
+           -> Share action sheet: Copy Link / Share to Story / System Share
+
+  Step 7:  Tap '...' menu
+           -> Options: Report, Not Interested, Copy Link
+           -> (Delete if own post)
+
+  Step 8:  Tap author avatar/name   -> Navigate to UserProfileScreen
+  Step 9:  Tap hashtag in caption   -> Navigate to HashtagScreen
+  Step 10: Tap location tag         -> Navigate to LocationScreen / map view
+
+================================================================================
+4. CONTENT CREATION FLOWS
+================================================================================
+
+4.1 CREATE BUTTON — ENTRY SHEET
+---------------------------------
+  User taps '+' (centre tab)
+      |
+      v
+  Create bottom sheet rises with 3 options:
+      |
+      +-- Option: Post  --> CreatePostFlow
+      +-- Option: Reel  --> CreateReelFlow
+      +-- Option: Story --> CreateStoryFlow (directly to camera)
+
+4.2 CREATE POST FLOW
+---------------------
+  Step 1: MediaSelectionScreen
+          Gallery grid (multi-select up to 10 images) + camera shortcut
+          Tap to select — numbered check indicator shown in order
+
+  Step 2: EditMediaScreen
+          Crop tool (aspect ratio selector: 1:1, 4:5, 16:9)
+          Brightness/contrast/saturation sliders
+
+  Step 3: FilterScreen
+          Horizontal filter strip with live preview
+          12 preset filters + intensity slider
+
+  Step 4: CaptionScreen
+          Text area (2200 chars), hashtag suggestions,
+          location picker, tag people
+
+  Step 5: Preview
+          Final preview of carousel/single post before publish
+
+  Step 6: Publish
+          Loading state -> success -> navigate to post in profile
+
+  Error handling:
+          Upload failure -> retry prompt, draft saved locally in Hive
+
+4.3 CREATE REEL FLOW
+---------------------
+  Step 1: CameraScreen (Reel mode)
+          Full-screen camera, 15s/30s/60s duration selector
+
+  Step 2: Record segments
+          Hold record button (multi-clip), progress bar shows remaining time
+          OR: Select existing video from gallery (trimmed to 60s max)
+
+  Step 3: VideoEditScreen
+          Timeline scrubber, trim handles, clip reordering
+
+  Step 4: AudioScreen
+          Search audio library, sync to beat
+          Volume mixer: original audio vs music volume
+
+  Step 5: TextOverlayScreen
+          Add text, stickers, GIFs, drawings at specific timestamps
+
+  Step 6: CoverFrame selection
+          Choose thumbnail from video frames OR upload custom cover
+
+  Step 7: CaptionScreen
+          Caption, hashtags, location, privacy settings
+
+  Step 8: Publishing
+          Video transcoded on server, uploaded in background
+          Progress indicator shown to user
+
+4.4 CREATE STORY FLOW
+----------------------
+  Step 1: StoryCameraScreen
+          Camera opens immediately
+          Modes: photo / video / boomerang
+
+  Step 2: Capture
+          Tap for photo, hold for video (up to 15s per segment)
+
+  Step 3: StoryEditScreen
+          Crop, text overlays, stickers, emoji, draw tool, GIF search
+
+  Step 4: Privacy selector
+          Close Friends / All Followers
+
+  Step 5: Add to Story
+          Story published, gradient ring animation on sender's avatar
+
+  Step 6: Story active for 24 hours
+          Viewers tracked, reactions captured
+
+================================================================================
+5. EXPLORE & SEARCH FLOWS
+================================================================================
+
+5.1 EXPLORE SCREEN FLOW
+------------------------
+  Step 1: ExploreScreen loads
+          Algorithm-driven grid (3-column, varied sizes for featured)
+
+  Step 2: Tap search bar
+          Keyboard opens, search input becomes active
+
+  Step 3: As user types
+          Real-time suggestions: users, hashtags, locations
+
+  Step 4: Tap suggestion result
+          Navigate to UserProfileScreen / HashtagScreen / LocationScreen
+
+  Step 5: Tap grid post
+          Full-screen post viewer opens (swipe through grid posts)
+
+  Step 6: Tap 'Reels' category tab
+          Grid filters to reel content only
+
+  Step 7: Infinite scroll
+          Load more content as user reaches bottom
+
+5.2 SEARCH RESULTS SCREENS
+----------------------------
++---------------------+----------------------------+---------------------------+
+| Screen              | Key Elements               | User Actions              |
++---------------------+----------------------------+---------------------------+
+| SearchResultsScreen | 4 tabs: Top/Users/Tags/    | Switch tabs, tap result,  |
+|                     | Places, results list       | follow from result, clear |
++---------------------+----------------------------+---------------------------+
+| HashtagScreen       | Hashtag header, post count,| Tap post, Follow tag,     |
+|                     | 3-col grid of tagged posts | top vs recent toggle      |
++---------------------+----------------------------+---------------------------+
+| UserProfileScreen   | Profile header, post grid, | Follow, view posts,       |
+| (other user)        | follow button, story ring  | view reels, view saved    |
++---------------------+----------------------------+---------------------------+
+| LocationScreen      | Location name, map thumb,  | Tap post, expand map,     |
+|                     | posts tagged at location   | share location            |
++---------------------+----------------------------+---------------------------+
+
+================================================================================
+6. REELS FEED FLOW
+================================================================================
+
+6.1 REELS PLAYBACK FLOW
+------------------------
+  Step 1:  ReelsFeedScreen
+           Full-screen vertical video, auto-play, looping
+
+  Step 2:  Auto-play on appear
+           Video starts when 50% is visible in viewport
+
+  Step 3:  Swipe UP                -> Next reel (smooth vertical transition)
+  Step 4:  Swipe DOWN              -> Previous reel
+  Step 5:  Tap screen              -> Pause / play toggle
+  Step 6:  Double-tap              -> Like reel (heart animation)
+  Step 7:  Tap heart icon          -> Toggle like
+  Step 8:  Tap comment icon        -> CommentBottomSheet slides up
+                                      (video continues in background)
+  Step 9:  Tap share icon          -> Share action sheet
+  Step 10: Tap audio info bar      -> AudioDetailScreen
+           (see other reels with same audio, use this audio)
+  Step 11: Tap creator info/avatar -> Navigate to UserProfileScreen
+
+6.2 REEL DETAIL & INTERACTION SCREENS
+---------------------------------------
++---------------------+----------------------------+---------------------------+
+| Screen              | Key Elements               | User Actions              |
++---------------------+----------------------------+---------------------------+
+| ReelsFeedScreen     | Full-screen video, right   | Swipe up/down, like,      |
+|                     | action bar (like, comment, | comment, share, follow,   |
+|                     | share, audio disc),        | tap audio                 |
+|                     | creator info overlay bottom|                           |
++---------------------+----------------------------+---------------------------+
+| CommentSheet (Reel) | Comments list, video plays | All comment actions,      |
+|                     | behind translucent sheet   | video continues playing   |
++---------------------+----------------------------+---------------------------+
+| AudioDetailScreen   | Waveform, song info, reel  | Use audio for own reel,   |
+|                     | count, grid of reels using | view other reels          |
+|                     | this audio                 |                           |
++---------------------+----------------------------+---------------------------+
+
+================================================================================
+7. PROFILE FLOWS
+================================================================================
+
+7.1 OWN PROFILE SCREEN
+------------------------
+  Step 1:  ProfileTab selected
+           Shows own profile: avatar, stats, highlights, post grid
+
+  Step 2:  Tap 'Edit Profile'       -> EditProfileScreen
+  Step 3:  Tap followers count      -> FollowersScreen (with search)
+  Step 4:  Tap following count      -> FollowingScreen (with unfollow option)
+  Step 5:  Tap Saved tab            -> Privately saved posts grid
+  Step 6:  Tap Settings (gear icon) -> SettingsScreen
+  Step 7:  Tap post in grid         -> Full-screen post viewer
+  Step 8:  Tap highlight cover      -> Story highlight viewer (full-screen)
+  Step 9:  Tap '+' in highlights    -> Create new highlight from archived stories
+
+7.2 OTHER USER PROFILE SCREEN
+-------------------------------
+  Step 1:  Navigate from anywhere   -> UserProfileScreen with username
+
+  Step 2:  Follow button (not following)
+           Tap -> Follow -> Button changes to 'Following'
+
+  Step 3:  Following button
+           Tap -> Unfollow confirmation sheet -> Unfollow
+
+  Step 4:  Blocked user             -> 'User not found' state
+
+  Step 5:  Private account (not following)
+           Grid blurred, 'Request to Follow' button shown
+
+  Step 6:  Tap post in grid         -> Full-screen post viewer (if public)
+
+  Step 7:  Tap '...' menu
+           Options: Report account, Block account, Copy profile URL
+
+7.3 SETTINGS FLOW
+------------------
++---------------------+----------------------------+---------------------------+
+| Screen              | Key Elements               | User Actions              |
++---------------------+----------------------------+---------------------------+
+| SettingsScreen      | Grouped list: Account,     | Tap category to navigate  |
+|                     | Notifications, Privacy,    |                           |
+|                     | Appearance, Help, Logout   |                           |
++---------------------+----------------------------+---------------------------+
+| EditProfileScreen   | Name, username, bio,       | Edit fields, update,      |
+|                     | website, profile photo     | cancel                    |
++---------------------+----------------------------+---------------------------+
+| NotificationSettings| Toggle per notification    | Toggle switches           |
+|                     | type granularly            |                           |
++---------------------+----------------------------+---------------------------+
+| PrivacySettings     | Private account toggle,    | Toggle, view blocked list |
+|                     | story privacy, blocked     |                           |
++---------------------+----------------------------+---------------------------+
+| AppearanceSettings  | Theme: System/Light/Dark,  | Select option, toggle     |
+|                     | font size, language        |                           |
++---------------------+----------------------------+---------------------------+
+| AccountSettings     | Change password, linked    | Secure actions with       |
+|                     | accounts, delete account,  | password confirmation     |
+|                     | download data              |                           |
++---------------------+----------------------------+---------------------------+
+
+================================================================================
+8. NOTIFICATIONS FLOW
+================================================================================
+
+8.1 NOTIFICATION TYPES & TAP ACTIONS
+--------------------------------------
++----------------------+------------------------------+--------------------------+
+| Notification Type    | Display Text                 | Tap Action               |
++----------------------+------------------------------+--------------------------+
+| Like on Post         | @user liked your photo       | Navigate PostDetailScreen|
+| Comment on Post      | @user commented: [preview]   | PostDetail -> comment    |
+| New Follower         | @user started following you  | UserProfileScreen        |
+| Comment Reply        | @user replied to your comment| PostDetail -> reply      |
+| @Mention in Comment  | @user mentioned you          | PostDetail -> comment    |
+| Story View           | @user and 3 others viewed    | Own story + viewer list  |
+| Like on Reel         | @user liked your reel        | Reel in profile          |
+| New Post (push)      | @user posted                 | PostDetailScreen         |
++----------------------+------------------------------+--------------------------+
+
+8.2 IN-APP NOTIFICATION CENTRE FLOW
+-------------------------------------
+  Step 1: Notification icon shows badge count (unread count)
+  Step 2: NotificationsScreen opens — grouped: Today / This Week / Earlier
+  Step 3: Unread items shown in bold text + accent colour dot
+  Step 4: Tap notification -> Navigate to relevant content
+  Step 5: Swipe right on notification -> Mark as read
+  Step 6: Swipe left on notification -> Delete/dismiss
+  Step 7: 'Mark all as read' -> All cleared, badge removed
+
+================================================================================
+9. ERROR & EDGE CASE FLOWS
+================================================================================
+
+9.1 NETWORK ERROR HANDLING
+---------------------------
+  API call fails (no network):
+    -> Inline error state with retry button (no full-screen error for minor actions)
+
+  Feed fails to load:
+    -> Error illustration + 'Try again' button in place of feed
+
+  Image fails to load:
+    -> Placeholder grey box with broken image icon, retry on tap
+
+  Upload fails:
+    -> Progress indicator -> error toast -> offer retry, save draft locally
+
+  Pull-to-refresh while offline:
+    -> Haptic feedback, 'You're offline' banner, show cached content
+
+9.2 EMPTY STATES
+-----------------
++---------------------+-----------------------------+--------------------------+
+| Screen              | Empty State Trigger         | Empty State CTA          |
++---------------------+-----------------------------+--------------------------+
+| HomeFeed            | New account, no follows     | 'Discover people' ->     |
+|                     |                             | ExploreScreen            |
++---------------------+-----------------------------+--------------------------+
+| Reels Feed          | No reels from following     | 'Explore popular Reels'  |
+|                     |                             | -> algorithmic reels     |
++---------------------+-----------------------------+--------------------------+
+| Notifications       | No notifications yet        | Illustration +           |
+|                     |                             | 'Share your first post'  |
++---------------------+-----------------------------+--------------------------+
+| Search Results      | No results for query        | 'Try different keywords' |
++---------------------+-----------------------------+--------------------------+
+| Saved Posts         | Nothing saved yet           | 'Tap bookmark to save'   |
++---------------------+-----------------------------+--------------------------+
+| User Profile (other)| No posts yet                | Illustration + follow CTA|
++---------------------+-----------------------------+--------------------------+
+
+================================================================================
+END OF DOCUMENT — App Flow v1.0
+© 2026 VibeSnap Inc. All rights reserved.
+================================================================================

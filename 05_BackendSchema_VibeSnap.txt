@@ -1,0 +1,679 @@
+================================================================================
+VIBESNAP — BACKEND DATABASE SCHEMA
+PostgreSQL 16 | Prisma ORM | Redis Cache Layer — v1.0
+================================================================================
+
+SCHEMA OVERVIEW
+---------------
+This document defines the complete PostgreSQL database schema for VibeSnap v1.0.
+
+Conventions used throughout:
+  - All primary keys    : UUID (gen_random_uuid())
+  - All timestamps      : TIMESTAMPTZ (timezone-aware), DEFAULT NOW()
+  - Soft deletes        : deleted_at TIMESTAMPTZ NULL (NULL = active record)
+  - All tables have     : created_at, updated_at (updated_at via trigger)
+  - Index naming        : idx_{table}_{column(s)}
+  - FK delete behaviour : CASCADE or RESTRICT (documented per table)
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1.  Table Relationships Overview
+2.  Core Tables (users, user_follows)
+3.  Post Tables (posts, post_media, comments, post_likes, post_saves)
+4.  Reels Tables
+5.  Stories Tables
+6.  Media Files Table
+7.  Hashtags & Auxiliary Tables
+8.  Feed Architecture & Redis Cache
+
+================================================================================
+1. TABLE RELATIONSHIPS OVERVIEW
+================================================================================
+
+  users ─────────────────────── posts (1:many, user_id FK)
+    │                               │
+    │                               ├── post_media     (1:many)
+    │                               ├── post_likes     (many:many junction)
+    │                               ├── post_saves     (many:many junction)
+    │                               ├── post_hashtags  (many:many junction)
+    │                               └── comments ─────── comment_likes
+    │
+    ├── user_follows    (many:many self-referential)
+    ├── reels           (1:many, user_id FK)
+    │     ├── reel_likes
+    │     └── reel_comments
+    ├── stories         (1:many, user_id FK)
+    │     └── story_views
+    ├── story_highlights (1:many, user_id FK)
+    │     └── highlight_stories (junction)
+    ├── notifications   (1:many, user_id FK)
+    ├── refresh_tokens  (1:many, user_id FK)
+    ├── user_blocks     (many:many self-referential)
+    ├── content_reports (1:many, reporter_id FK)
+    ├── feed_items      (1:many, user_id FK)
+    └── media_files     (1:many, user_id FK)
+
+================================================================================
+2. CORE TABLES
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: users
+--------------------------------------------------------------------------------
+Central user account table. All other tables reference this via user_id.
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK, DEFAULT              | Primary id       |
+|                   |               | gen_random_uuid()        |                  |
+| username          | VARCHAR(30)   | UNIQUE, NOT NULL         | @handle, lower-  |
+|                   |               |                          | case alphanumeric|
+|                   |               |                          | + underscore only|
+| email             | VARCHAR(255)  | UNIQUE, NOT NULL         | Login email,     |
+|                   |               |                          | stored lowercase |
+| email_verified    | BOOLEAN       | DEFAULT false            | True after OTP   |
+|                   |               |                          | verification     |
+| password_hash     | VARCHAR(60)   | NULL                     | Bcrypt hash.     |
+|                   |               |                          | NULL for OAuth   |
+| display_name      | VARCHAR(50)   | NOT NULL                 | Public name,     |
+|                   |               |                          | allows spaces    |
+| bio               | VARCHAR(150)  | NULL                     | Profile bio text |
+| website_url       | VARCHAR(200)  | NULL                     | External link    |
+| avatar_media_id   | UUID          | FK -> media_files.id     | Profile photo    |
+|                   |               | NULL                     | reference        |
+| is_private        | BOOLEAN       | DEFAULT false            | Private account  |
+| is_verified       | BOOLEAN       | DEFAULT false            | Blue checkmark   |
+| post_count        | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+|                   |               |                          | counter          |
+| follower_count    | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+| following_count   | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+| fcm_token         | TEXT          | NULL                     | Firebase push    |
+|                   |               |                          | notification token|
+| last_active_at    | TIMESTAMPTZ   | NULL                     | Last seen time   |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Account created  |
+| updated_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Auto-updated     |
+| deleted_at        | TIMESTAMPTZ   | NULL                     | Soft delete      |
++-------------------+---------------+--------------------------+------------------+
+
+SQL — Indexes & Trigger:
+  CREATE UNIQUE INDEX idx_users_username ON users(LOWER(username));
+  CREATE UNIQUE INDEX idx_users_email ON users(LOWER(email));
+  CREATE INDEX idx_users_created_at ON users(created_at DESC);
+
+  CREATE OR REPLACE FUNCTION update_updated_at()
+  RETURNS TRIGGER AS $$
+  BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+  END;
+  $$ LANGUAGE plpgsql;
+
+  CREATE TRIGGER users_updated_at
+  BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+  NOTE: Apply the same update_updated_at trigger to ALL tables below.
+
+--------------------------------------------------------------------------------
+TABLE: user_follows
+--------------------------------------------------------------------------------
+Self-referential many-to-many table for the follow graph.
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| follower_id       | UUID          | FK -> users.id           | User who follows |
+|                   |               | PK (composite)           |                  |
+| following_id      | UUID          | FK -> users.id           | User being       |
+|                   |               | PK (composite)           | followed         |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Follow timestamp |
+| is_approved       | BOOLEAN       | DEFAULT true             | false = pending  |
+|                   |               |                          | (private accounts|
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE user_follows ADD PRIMARY KEY (follower_id, following_id);
+  CREATE INDEX idx_user_follows_follower  ON user_follows(follower_id);
+  CREATE INDEX idx_user_follows_following ON user_follows(following_id);
+  CREATE INDEX idx_user_follows_created   ON user_follows(created_at DESC);
+
+================================================================================
+3. POST TABLES
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: posts
+--------------------------------------------------------------------------------
+Image posts. Supports carousel (multiple media) via post_media junction table.
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Post identifier  |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Author. ON DELETE|
+|                   |               |                          | CASCADE          |
+| caption           | VARCHAR(2200) | NULL                     | Post caption     |
+| location_name     | VARCHAR(100)  | NULL                     | Location string  |
+| location_lat      | DECIMAL(9,6)  | NULL                     | GPS latitude     |
+| location_lng      | DECIMAL(9,6)  | NULL                     | GPS longitude    |
+| like_count        | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+| comment_count     | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+| save_count        | INTEGER       | DEFAULT 0, NOT NULL      | Denormalized     |
+| view_count        | INTEGER       | DEFAULT 0, NOT NULL      | Feed impressions |
+| is_archived       | BOOLEAN       | DEFAULT false            | Hidden from      |
+|                   |               |                          | profile, not del |
+| allow_comments    | BOOLEAN       | DEFAULT true             | Comment toggle   |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Post creation    |
+| updated_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Last edit        |
+| deleted_at        | TIMESTAMPTZ   | NULL                     | Soft delete      |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE posts ADD COLUMN caption_search TSVECTOR
+    GENERATED ALWAYS AS (to_tsvector('english', COALESCE(caption, ''))) STORED;
+  CREATE INDEX idx_posts_caption_fts   ON posts USING GIN(caption_search);
+  CREATE INDEX idx_posts_user_id       ON posts(user_id, created_at DESC);
+  CREATE INDEX idx_posts_created_at    ON posts(created_at DESC)
+    WHERE deleted_at IS NULL;
+  CREATE INDEX idx_posts_location      ON posts
+    USING GIST(ll_to_earth(location_lat, location_lng))
+    WHERE location_lat IS NOT NULL;
+
+--------------------------------------------------------------------------------
+TABLE: post_media
+--------------------------------------------------------------------------------
+Media assets attached to a post. Supports carousels (multiple images per post).
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Media item id    |
+| post_id           | UUID          | FK -> posts.id NOT NULL  | Parent post.     |
+|                   |               |                          | ON DELETE CASCADE|
+| media_id          | UUID          | FK -> media_files.id     | Media file ref   |
+|                   |               | NOT NULL                 |                  |
+| position          | SMALLINT      | NOT NULL, DEFAULT 0      | Carousel order   |
+|                   |               |                          | (0-indexed)      |
+| width             | INTEGER       | NOT NULL                 | Pixel width      |
+| height            | INTEGER       | NOT NULL                 | Pixel height     |
+| alt_text          | VARCHAR(255)  | NULL                     | Accessibility    |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Record created   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE UNIQUE INDEX idx_post_media_position ON post_media(post_id, position);
+  CREATE INDEX idx_post_media_post ON post_media(post_id);
+
+--------------------------------------------------------------------------------
+TABLE: comments
+--------------------------------------------------------------------------------
+Hierarchical comments. Supports ONE level of replies (parent_comment_id).
+Do NOT support deeper nesting in v1.0.
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Comment id       |
+| post_id           | UUID          | FK -> posts.id NOT NULL  | Post this belongs|
+| user_id           | UUID          | FK -> users.id NOT NULL  | Comment author   |
+| parent_comment_id | UUID          | FK -> comments.id NULL   | NULL=top-level.  |
+|                   |               |                          | Set = reply      |
+| body              | VARCHAR(1000) | NOT NULL                 | Comment text     |
+| like_count        | INTEGER       | DEFAULT 0                | Denormalized     |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Posted time      |
+| deleted_at        | TIMESTAMPTZ   | NULL                     | Soft delete      |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE INDEX idx_comments_post   ON comments(post_id, created_at DESC)
+    WHERE deleted_at IS NULL;
+  CREATE INDEX idx_comments_parent ON comments(parent_comment_id)
+    WHERE parent_comment_id IS NOT NULL;
+
+--------------------------------------------------------------------------------
+TABLE: post_likes
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| user_id           | UUID          | FK -> users.id PK        | User who liked   |
+| post_id           | UUID          | FK -> posts.id PK        | Liked post       |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Like timestamp   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE post_likes ADD PRIMARY KEY (user_id, post_id);
+  CREATE INDEX idx_post_likes_post ON post_likes(post_id, created_at DESC);
+
+--------------------------------------------------------------------------------
+TABLE: comment_likes
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| user_id           | UUID          | FK -> users.id PK        | User who liked   |
+| comment_id        | UUID          | FK -> comments.id PK     | Liked comment    |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Like timestamp   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE comment_likes ADD PRIMARY KEY (user_id, comment_id);
+  CREATE INDEX idx_comment_likes_comment ON comment_likes(comment_id);
+
+--------------------------------------------------------------------------------
+TABLE: post_saves
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| user_id           | UUID          | FK -> users.id PK        | User who saved   |
+| post_id           | UUID          | FK -> posts.id PK        | Saved post       |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Save timestamp   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE post_saves ADD PRIMARY KEY (user_id, post_id);
+  CREATE INDEX idx_post_saves_user ON post_saves(user_id, created_at DESC);
+
+================================================================================
+4. REELS TABLES
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: reels
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Reel identifier  |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Author           |
+| caption           | VARCHAR(2200) | NULL                     | Reel caption     |
+| video_media_id    | UUID          | FK -> media_files.id     | Processed video  |
+|                   |               | NOT NULL                 | reference        |
+| cover_media_id    | UUID          | FK -> media_files.id     | Thumbnail image  |
+|                   |               | NULL                     |                  |
+| audio_id          | UUID          | FK -> audio_tracks.id    | Audio track ref  |
+|                   |               | NULL                     |                  |
+| duration_seconds  | SMALLINT      | NOT NULL                 | Max 60 seconds   |
+| like_count        | INTEGER       | DEFAULT 0                | Denormalized     |
+| comment_count     | INTEGER       | DEFAULT 0                | Denormalized     |
+| view_count        | INTEGER       | DEFAULT 0                | Total plays      |
+| share_count       | INTEGER       | DEFAULT 0                | Times shared     |
+| allow_comments    | BOOLEAN       | DEFAULT true             | Comment toggle   |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Upload time      |
+| deleted_at        | TIMESTAMPTZ   | NULL                     | Soft delete      |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE INDEX idx_reels_user    ON reels(user_id, created_at DESC);
+  CREATE INDEX idx_reels_created ON reels(created_at DESC)
+    WHERE deleted_at IS NULL;
+  CREATE INDEX idx_reels_audio   ON reels(audio_id)
+    WHERE audio_id IS NOT NULL;
+
+NOTE: reel_likes and reel_comments tables have identical structure to
+post_likes and comments respectively, with reel_id instead of post_id.
+
+================================================================================
+5. STORIES TABLES
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: stories
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Story identifier |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Author           |
+| media_id          | UUID          | FK -> media_files.id     | Photo or video   |
+|                   |               | NOT NULL                 |                  |
+| media_type        | VARCHAR(10)   | NOT NULL                 | 'photo' or       |
+|                   |               | CHECK IN('photo','video')| 'video'          |
+| duration_seconds  | SMALLINT      | DEFAULT 5                | Display duration |
+|                   |               |                          | 5s=photo, video  |
+|                   |               |                          | length for video |
+| text_overlay      | JSONB         | NULL                     | Text overlays:   |
+|                   |               |                          | [{text, x, y,    |
+|                   |               |                          | style, color}]   |
+| sticker_data      | JSONB         | NULL                     | Stickers/GIFs:   |
+|                   |               |                          | [{type, id, x, y,|
+|                   |               |                          | scale}]          |
+| privacy           | VARCHAR(15)   | DEFAULT 'followers'      | 'all_followers'  |
+|                   |               |                          | OR 'close_friends|
+| view_count        | INTEGER       | DEFAULT 0                | Denormalized     |
+| expires_at        | TIMESTAMPTZ   | DEFAULT                  | 24h expiry       |
+|                   |               | NOW()+INTERVAL '24 hours'|                  |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Creation time    |
+| deleted_at        | TIMESTAMPTZ   | NULL                     | Early deletion   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE INDEX idx_stories_user   ON stories(user_id, expires_at DESC);
+  CREATE INDEX idx_stories_active ON stories(expires_at)
+    WHERE deleted_at IS NULL AND expires_at > NOW();
+  -- Partial index for active stories only — very selective, fast feed query
+
+--------------------------------------------------------------------------------
+TABLE: story_views
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| story_id          | UUID          | FK -> stories.id PK      | Viewed story     |
+| viewer_id         | UUID          | FK -> users.id PK        | User who viewed  |
+| viewed_at         | TIMESTAMPTZ   | DEFAULT NOW()            | View timestamp   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE story_views ADD PRIMARY KEY (story_id, viewer_id);
+  CREATE INDEX idx_story_views_story ON story_views(story_id, viewed_at DESC);
+
+--------------------------------------------------------------------------------
+TABLE: story_highlights
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Highlight id     |
+| user_id           | UUID          | FK -> users.id           | Owner            |
+| title             | VARCHAR(15)   | NOT NULL                 | Highlight label  |
+|                   |               |                          | max 15 chars     |
+| cover_media_id    | UUID          | FK -> media_files.id     | Custom cover img |
+|                   |               | NULL                     |                  |
+| position          | SMALLINT      | DEFAULT 0                | Order on profile |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Creation time    |
++-------------------+---------------+--------------------------+------------------+
+
+--------------------------------------------------------------------------------
+TABLE: highlight_stories
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| highlight_id      | UUID          | FK -> story_highlights   | Parent highlight |
+|                   |               | .id PK                   |                  |
+| story_id          | UUID          | FK -> stories.id PK      | Archived story   |
+| position          | SMALLINT      | DEFAULT 0                | Order within     |
+|                   |               |                          | highlight        |
++-------------------+---------------+--------------------------+------------------+
+
+================================================================================
+6. MEDIA FILES TABLE
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: media_files
+--------------------------------------------------------------------------------
+Central media registry. All uploaded files tracked here before being referenced
+by posts, reels, stories, or user avatars.
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Media identifier |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Uploader         |
+| type              | VARCHAR(10)   | NOT NULL                 | 'image' or       |
+|                   |               | CHECK IN('image','video')| 'video'          |
+| status            | VARCHAR(15)   | DEFAULT 'pending'        | pending /        |
+|                   |               |                          | processing /     |
+|                   |               |                          | ready / failed   |
+| s3_key            | VARCHAR(500)  | UNIQUE, NOT NULL         | S3/R2 object key |
+|                   |               |                          | e.g. media/u/abc |
+| cdn_url           | VARCHAR(500)  | NULL                     | CDN base URL     |
+|                   |               |                          | (set after proc) |
+| original_filename | VARCHAR(255)  | NULL                     | Original filename|
+| mime_type         | VARCHAR(50)   | NOT NULL                 | image/jpeg,      |
+|                   |               |                          | video/mp4, etc.  |
+| file_size_bytes   | BIGINT        | NOT NULL                 | Original filesize|
+| width             | INTEGER       | NULL                     | Pixel width      |
+| height            | INTEGER       | NULL                     | Pixel height     |
+| duration_ms       | INTEGER       | NULL                     | Duration in ms   |
+|                   |               |                          | (video/audio)    |
+| variants          | JSONB         | NULL                     | Processed URLs:  |
+|                   |               |                          | see structure    |
+|                   |               |                          | below            |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Upload initiated |
+| processed_at      | TIMESTAMPTZ   | NULL                     | Variants ready   |
++-------------------+---------------+--------------------------+------------------+
+
+VARIANTS JSONB STRUCTURE (for images):
+  {
+    "thumb":  "https://cdn.vibesnap.app/m/abc/thumb.webp",
+    "small":  "https://cdn.vibesnap.app/m/abc/480.webp",
+    "medium": "https://cdn.vibesnap.app/m/abc/1080.webp",
+    "story":  "https://cdn.vibesnap.app/m/abc/story.webp"
+  }
+
+VARIANTS JSONB STRUCTURE (for videos):
+  {
+    "thumbnail": "https://cdn.vibesnap.app/m/abc/thumb.jpg",
+    "preview":   "https://cdn.vibesnap.app/m/abc/preview.webp",
+    "480p":      "https://cdn.vibesnap.app/m/abc/480p.mp4",
+    "720p":      "https://cdn.vibesnap.app/m/abc/720p.mp4",
+    "1080p":     "https://cdn.vibesnap.app/m/abc/1080p.mp4"
+  }
+
+SQL:
+  CREATE INDEX idx_media_user   ON media_files(user_id, created_at DESC);
+  CREATE INDEX idx_media_status ON media_files(status)
+    WHERE status != 'ready';
+
+================================================================================
+7. HASHTAGS & AUXILIARY TABLES
+================================================================================
+
+--------------------------------------------------------------------------------
+TABLE: hashtags
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Hashtag id       |
+| name              | VARCHAR(100)  | UNIQUE NOT NULL          | Tag without #    |
+|                   |               |                          | lowercase/norm.  |
+| post_count        | INTEGER       | DEFAULT 0                | Denormalized     |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | First use        |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE UNIQUE INDEX idx_hashtags_name ON hashtags(LOWER(name));
+
+--------------------------------------------------------------------------------
+TABLE: post_hashtags
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| post_id           | UUID          | FK -> posts.id PK        | Tagged post      |
+| hashtag_id        | UUID          | FK -> hashtags.id PK     | Referenced tag   |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE post_hashtags ADD PRIMARY KEY (post_id, hashtag_id);
+  CREATE INDEX idx_post_hashtags_hashtag ON post_hashtags(hashtag_id);
+  CREATE INDEX idx_post_hashtags_post    ON post_hashtags(post_id);
+
+--------------------------------------------------------------------------------
+TABLE: notifications
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Notification id  |
+| recipient_id      | UUID          | FK -> users.id NOT NULL  | Who receives     |
+| actor_id          | UUID          | FK -> users.id NOT NULL  | Who triggered    |
+|                   |               |                          | (liker/commenter)|
+| type              | VARCHAR(30)   | NOT NULL                 | like_post /      |
+|                   |               |                          | comment / follow /|
+|                   |               |                          | story_view /     |
+|                   |               |                          | mention /        |
+|                   |               |                          | reel_like        |
+| entity_type       | VARCHAR(20)   | NULL                     | post / reel /    |
+|                   |               |                          | comment / story  |
+|                   |               |                          | / user           |
+| entity_id         | UUID          | NULL                     | Target entity ID |
+| metadata          | JSONB         | NULL                     | Extra data:      |
+|                   |               |                          | {preview_url,    |
+|                   |               |                          | comment_text}    |
+| is_read           | BOOLEAN       | DEFAULT false            | Read status      |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Trigger time     |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE INDEX idx_notifications_recipient ON
+    notifications(recipient_id, created_at DESC);
+  CREATE INDEX idx_notifications_unread ON
+    notifications(recipient_id, is_read) WHERE is_read = false;
+
+--------------------------------------------------------------------------------
+TABLE: refresh_tokens
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Token id         |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Token owner      |
+| token_hash        | VARCHAR(64)   | UNIQUE NOT NULL          | SHA-256 hash of  |
+|                   |               |                          | token (NEVER     |
+|                   |               |                          | store plaintext) |
+| expires_at        | TIMESTAMPTZ   | NOT NULL                 | 30 days from     |
+|                   |               |                          | issuance         |
+| device_info       | VARCHAR(200)  | NULL                     | Device/OS info   |
+| ip_address        | INET          | NULL                     | IP at issuance   |
+| revoked_at        | TIMESTAMPTZ   | NULL                     | Set on logout    |
+|                   |               |                          | or rotation      |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Issuance time    |
++-------------------+---------------+--------------------------+------------------+
+
+--------------------------------------------------------------------------------
+TABLE: user_blocks
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| blocker_id        | UUID          | FK -> users.id PK        | User who blocked |
+| blocked_id        | UUID          | FK -> users.id PK        | User who blocked |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Block timestamp  |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  ALTER TABLE user_blocks ADD PRIMARY KEY (blocker_id, blocked_id);
+
+--------------------------------------------------------------------------------
+TABLE: content_reports
+--------------------------------------------------------------------------------
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Report id        |
+| reporter_id       | UUID          | FK -> users.id NOT NULL  | Who reported     |
+| entity_type       | VARCHAR(20)   | NOT NULL                 | post / reel /    |
+|                   |               |                          | story / comment  |
+|                   |               |                          | / user           |
+| entity_id         | UUID          | NOT NULL                 | Reported ID      |
+| reason            | VARCHAR(30)   | NOT NULL                 | spam / nudity /  |
+|                   |               |                          | violence /       |
+|                   |               |                          | harassment /     |
+|                   |               |                          | other            |
+| notes             | VARCHAR(500)  | NULL                     | Reporter notes   |
+| status            | VARCHAR(20)   | DEFAULT 'pending'        | pending /        |
+|                   |               |                          | reviewed /       |
+|                   |               |                          | actioned /       |
+|                   |               |                          | dismissed        |
+| reviewed_by       | UUID          | NULL                     | Moderator user   |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | Submission time  |
++-------------------+---------------+--------------------------+------------------+
+
+================================================================================
+8. FEED ARCHITECTURE & REDIS CACHE
+================================================================================
+
+8.1 FEED TABLES
+----------------
+
+--------------------------------------------------------------------------------
+TABLE: feed_items
+--------------------------------------------------------------------------------
+VibeSnap uses a hybrid push/pull feed model:
+  - Users with < 1,000 followers: posts pushed to feed_items on creation
+  - Users with >= 1,000 followers: feeds assembled on-demand from
+    materialized view (pull/fan-in) to avoid write amplification
+
++-------------------+---------------+--------------------------+------------------+
+| Column            | Type          | Constraints              | Description      |
++-------------------+---------------+--------------------------+------------------+
+| id                | UUID          | PK                       | Feed item id     |
+| user_id           | UUID          | FK -> users.id NOT NULL  | Feed owner (who  |
+|                   |               |                          | will see this)   |
+| post_id           | UUID          | FK -> posts.id NULL      | Post ref (NULL   |
+|                   |               |                          | for reels)       |
+| reel_id           | UUID          | FK -> reels.id NULL      | Reel ref (NULL   |
+|                   |               |                          | for posts)       |
+| author_id         | UUID          | FK -> users.id NOT NULL  | Content creator  |
+| score             | FLOAT         | DEFAULT 0                | Algorithmic rank |
+|                   |               |                          | (recalculated    |
+|                   |               |                          | periodically)    |
+| created_at        | TIMESTAMPTZ   | DEFAULT NOW()            | When added       |
++-------------------+---------------+--------------------------+------------------+
+
+SQL:
+  CREATE INDEX idx_feed_user_score ON
+    feed_items(user_id, score DESC, created_at DESC);
+  CREATE INDEX idx_feed_author ON feed_items(author_id);
+
+  -- Nightly cleanup: remove feed items older than 30 days
+  DELETE FROM feed_items WHERE created_at < NOW() - INTERVAL '30 days';
+
+8.2 REDIS CACHE KEY PATTERNS
+------------------------------
+All cache keys use colon (:) as separator. Values are JSON-serialized strings.
+
++------------------------------------+-------+--------------------------------+
+| Key Pattern                        | TTL   | Value Description              |
++------------------------------------+-------+--------------------------------+
+| feed:{userId}:cursor:{cursor}      | 5 min | JSON array of 20 post/reel IDs |
+|                                    |       | for paginated feed             |
++------------------------------------+-------+--------------------------------+
+| post:{postId}                      | 1 hr  | Full post JSON including media |
+|                                    |       | variants and counts            |
++------------------------------------+-------+--------------------------------+
+| user:{userId}:profile              | 30min | User profile JSON              |
+|                                    |       | (public fields only)           |
++------------------------------------+-------+--------------------------------+
+| stories:feed:{userId}              | 2 min | Array of user IDs with active  |
+|                                    |       | stories (in order)             |
++------------------------------------+-------+--------------------------------+
+| stories:user:{userId}              | 10min | Array of story objects         |
++------------------------------------+-------+--------------------------------+
+| explore:trending:v1                | 15min | Top 100 post/reel IDs for      |
+|                                    |       | explore grid                   |
++------------------------------------+-------+--------------------------------+
+| hashtag:{name}:posts               | 10min | Top posts for hashtag (page 1) |
++------------------------------------+-------+--------------------------------+
+| search:users:{q}                   | 5 min | Search results for query       |
++------------------------------------+-------+--------------------------------+
+| notif:unread:{userId}              | 5 min | Unread notification count      |
++------------------------------------+-------+--------------------------------+
+| rate:{userId}:post                 | 1 hr  | Post rate limit counter        |
+|                                    |       | max 10 posts per hour          |
++------------------------------------+-------+--------------------------------+
+| session:{userId}                   | 7 days| Auth session validity marker   |
++------------------------------------+-------+--------------------------------+
+
+8.3 CACHE INVALIDATION RULES
+------------------------------
+  post:{postId}           : Invalidate on like, comment, or delete
+  user:{userId}:profile   : Invalidate on profile edit or follow count change
+  feed:{userId}:*         : Invalidate when a followed user creates new content
+  stories:feed:{userId}   : Invalidate when any followed user creates/deletes story
+  stories:user:{userId}   : Invalidate on story create or delete
+  explore:trending:v1     : Scheduled invalidation every 15 minutes via cron job
+  notif:unread:{userId}   : Invalidate on new notification or mark-as-read
+
+================================================================================
+END OF DOCUMENT — Backend Schema v1.0
+© 2026 VibeSnap Inc. All rights reserved.
+================================================================================

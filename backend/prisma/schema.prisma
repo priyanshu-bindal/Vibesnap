@@ -1,0 +1,412 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username        String    @unique @db.VarChar(30)
+  email           String    @unique @db.VarChar(255)
+  emailVerified   Boolean   @default(false) @map("email_verified")
+  passwordHash    String?   @map("password_hash") @db.VarChar(60)
+  displayName     String    @map("display_name") @db.VarChar(50)
+  bio             String?   @db.VarChar(150)
+  websiteUrl      String?   @map("website_url") @db.VarChar(200)
+  avatarMediaId   String?   @map("avatar_media_id") @db.Uuid
+  isPrivate       Boolean   @default(false) @map("is_private")
+  isVerified      Boolean   @default(false) @map("is_verified")
+  postCount       Int       @default(0) @map("post_count")
+  followerCount   Int       @default(0) @map("follower_count")
+  followingCount  Int       @default(0) @map("following_count")
+  fcmToken        String?   @map("fcm_token")
+  lastActiveAt    DateTime? @map("last_active_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  posts              Post[]
+  comments           Comment[]
+  postLikes          PostLike[]
+  commentLikes       CommentLike[]
+  postSaves          PostSave[]
+  reels              Reel[]
+  reelLikes          ReelLike[]
+  reelComments       ReelComment[]
+  stories            Story[]
+  storyViews         StoryView[]
+  storyHighlights    StoryHighlight[]
+  notificationsRecv  Notification[]    @relation("ReceivedNotifications")
+  notificationsAct   Notification[]    @relation("TriggeredNotifications")
+  refreshTokens      RefreshToken[]
+  mediaFiles         MediaFile[]
+  feedItems          FeedItem[]        @relation("FeedOwner")
+  feedItemsAuthored  FeedItem[]        @relation("FeedAuthor")
+  contentReports     ContentReport[]
+
+  followers          UserFollow[]      @relation("UserFollowers")
+  following          UserFollow[]      @relation("UserFollowing")
+  blockedBy          UserBlock[]       @relation("BlockedUsers")
+  blocking           UserBlock[]       @relation("BlockingUsers")
+
+  @@map("users")
+}
+
+model UserFollow {
+  followerId  String   @map("follower_id") @db.Uuid
+  followingId String   @map("following_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  isApproved  Boolean  @default(true) @map("is_approved")
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@map("user_follows")
+}
+
+model Post {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  caption       String?   @db.VarChar(2200)
+  locationName  String?   @map("location_name") @db.VarChar(100)
+  locationLat   Decimal?  @map("location_lat") @db.Decimal(9, 6)
+  locationLng   Decimal?  @map("location_lng") @db.Decimal(9, 6)
+  likeCount     Int       @default(0) @map("like_count")
+  commentCount  Int       @default(0) @map("comment_count")
+  saveCount     Int       @default(0) @map("save_count")
+  viewCount     Int       @default(0) @map("view_count")
+  isArchived    Boolean   @default(false) @map("is_archived")
+  allowComments Boolean   @default(true) @map("allow_comments")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media         PostMedia[]
+  comments      Comment[]
+  likes         PostLike[]
+  saves         PostSave[]
+  hashtags      PostHashtag[]
+  feedItems     FeedItem[]
+
+  @@map("posts")
+}
+
+model PostMedia {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId     String   @map("post_id") @db.Uuid
+  mediaId    String   @map("media_id") @db.Uuid
+  position   Int      @default(0) @db.SmallInt
+  width      Int
+  height     Int
+  altText    String?  @map("alt_text") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  post       Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  mediaFile  MediaFile @relation(fields: [mediaId], references: [id])
+
+  @@unique([postId, position])
+  @@map("post_media")
+}
+
+model Comment {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  postId          String    @map("post_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  parentCommentId String?   @map("parent_comment_id") @db.Uuid
+  body            String    @db.VarChar(1000)
+  likeCount       Int       @default(0) @map("like_count")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  post          Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentComment Comment?      @relation("CommentReplies", fields: [parentCommentId], references: [id])
+  replies       Comment[]     @relation("CommentReplies")
+  likes         CommentLike[]
+
+  @@map("comments")
+}
+
+model PostLike {
+  userId    String   @map("user_id") @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("post_likes")
+}
+
+model CommentLike {
+  userId    String   @map("user_id") @db.Uuid
+  commentId String   @map("comment_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@map("comment_likes")
+}
+
+model PostSave {
+  userId    String   @map("user_id") @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("post_saves")
+}
+
+model Reel {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  caption         String?   @db.VarChar(2200)
+  videoMediaId    String    @map("video_media_id") @db.Uuid
+  coverMediaId    String?   @map("cover_media_id") @db.Uuid
+  audioId         String?   @map("audio_id") @db.Uuid
+  durationSeconds Int       @map("duration_seconds") @db.SmallInt
+  likeCount       Int       @default(0) @map("like_count")
+  commentCount    Int       @default(0) @map("comment_count")
+  viewCount       Int       @default(0) @map("view_count")
+  shareCount      Int       @default(0) @map("share_count")
+  allowComments   Boolean   @default(true) @map("allow_comments")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoMedia   MediaFile     @relation("ReelVideo", fields: [videoMediaId], references: [id])
+  coverMedia   MediaFile?    @relation("ReelCover", fields: [coverMediaId], references: [id])
+  likes        ReelLike[]
+  comments     ReelComment[]
+  feedItems    FeedItem[]
+
+  @@map("reels")
+}
+
+model ReelLike {
+  userId    String   @map("user_id") @db.Uuid
+  reelId    String   @map("reel_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, reelId])
+  @@map("reel_likes")
+}
+
+model ReelComment {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reelId          String    @map("reel_id") @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  parentCommentId String?   @map("parent_comment_id") @db.Uuid
+  body            String    @db.VarChar(1000)
+  likeCount       Int       @default(0) @map("like_count")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  reel          Reel          @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentComment ReelComment?  @relation("ReelCommentReplies", fields: [parentCommentId], references: [id])
+  replies       ReelComment[] @relation("ReelCommentReplies")
+
+  @@map("reel_comments")
+}
+
+model Story {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  mediaId         String    @map("media_id") @db.Uuid
+  mediaType       String    @map("media_type") @db.VarChar(10)
+  durationSeconds Int       @default(5) @map("duration_seconds") @db.SmallInt
+  textOverlay     Json?     @map("text_overlay")
+  stickerData     Json?     @map("sticker_data")
+  privacy         String    @default("followers") @db.VarChar(15)
+  viewCount       Int       @default(0) @map("view_count")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaFile       MediaFile         @relation(fields: [mediaId], references: [id])
+  views           StoryView[]
+  highlights      HighlightStory[]
+
+  @@map("stories")
+}
+
+model StoryView {
+  storyId   String   @map("story_id") @db.Uuid
+  viewerId  String   @map("viewer_id") @db.Uuid
+  viewedAt  DateTime @default(now()) @map("viewed_at") @db.Timestamptz
+
+  story  Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User  @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@id([storyId, viewerId])
+  @@map("story_views")
+}
+
+model StoryHighlight {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  title         String   @db.VarChar(15)
+  coverMediaId  String?  @map("cover_media_id") @db.Uuid
+  position      Int      @default(0) @db.SmallInt
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coverMedia    MediaFile?        @relation(fields: [coverMediaId], references: [id])
+  stories       HighlightStory[]
+
+  @@map("story_highlights")
+}
+
+model HighlightStory {
+  highlightId String @map("highlight_id") @db.Uuid
+  storyId     String @map("story_id") @db.Uuid
+  position    Int    @default(0) @db.SmallInt
+
+  highlight StoryHighlight @relation(fields: [highlightId], references: [id], onDelete: Cascade)
+  story     Story          @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@id([highlightId, storyId])
+  @@map("highlight_stories")
+}
+
+model MediaFile {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  type             String    @db.VarChar(10)
+  status           String    @default("pending") @db.VarChar(15)
+  s3Key            String    @unique @map("s3_key") @db.VarChar(500)
+  cdnUrl           String?   @map("cdn_url") @db.VarChar(500)
+  originalFilename String?   @map("original_filename") @db.VarChar(255)
+  mimeType         String    @map("mime_type") @db.VarChar(50)
+  fileSizeBytes    BigInt    @map("file_size_bytes")
+  width            Int?
+  height           Int?
+  durationMs       Int?      @map("duration_ms")
+  variants         Json?
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  processedAt      DateTime? @map("processed_at") @db.Timestamptz
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postMedia        PostMedia[]
+  reelsVideo       Reel[]           @relation("ReelVideo")
+  reelsCover       Reel[]           @relation("ReelCover")
+  stories          Story[]
+  storyHighlights  StoryHighlight[]
+
+  @@map("media_files")
+}
+
+model Hashtag {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @unique @db.VarChar(100)
+  postCount Int      @default(0) @map("post_count")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  posts     PostHashtag[]
+
+  @@map("hashtags")
+}
+
+model PostHashtag {
+  postId    String @map("post_id") @db.Uuid
+  hashtagId String @map("hashtag_id") @db.Uuid
+
+  post    Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@map("post_hashtags")
+}
+
+model Notification {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String   @map("recipient_id") @db.Uuid
+  actorId     String   @map("actor_id") @db.Uuid
+  type        String   @db.VarChar(30)
+  entityType  String?  @map("entity_type") @db.VarChar(20)
+  entityId    String?  @map("entity_id") @db.Uuid
+  metadata    Json?
+  isRead      Boolean  @default(false) @map("is_read")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  recipient   User     @relation("ReceivedNotifications", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       User     @relation("TriggeredNotifications", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model RefreshToken {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz
+  deviceInfo  String?   @map("device_info") @db.VarChar(200)
+  ipAddress   String?   @map("ip_address")
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model UserBlock {
+  blockerId  String   @map("blocker_id") @db.Uuid
+  blockedId  String   @map("blocked_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  blocker    User     @relation("BlockingUsers", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked    User     @relation("BlockedUsers", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@map("user_blocks")
+}
+
+model ContentReport {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId  String   @map("reporter_id") @db.Uuid
+  entityType  String   @map("entity_type") @db.VarChar(20)
+  entityId    String   @map("entity_id") @db.Uuid
+  reason      String   @db.VarChar(30)
+  notes       String?  @db.VarChar(500)
+  status      String   @default("pending") @db.VarChar(20)
+  reviewedBy  String?  @map("reviewed_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  reporter    User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@map("content_reports")
+}
+
+model FeedItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  postId     String?  @map("post_id") @db.Uuid
+  reelId     String?  @map("reel_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  score      Float    @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user       User     @relation("FeedOwner", fields: [userId], references: [id], onDelete: Cascade)
+  author     User     @relation("FeedAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  post       Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reel       Reel?    @relation(fields: [reelId], references: [id], onDelete: Cascade)
+
+  @@map("feed_items")
+}

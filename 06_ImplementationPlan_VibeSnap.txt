@@ -1,0 +1,901 @@
+================================================================================
+VIBESNAP — IMPLEMENTATION PLAN
+Sprint-by-Sprint Roadmap | Flutter + Backend | v1.0 Launch
+================================================================================
+
+DOCUMENT METADATA
+-----------------
+Total Duration  : 16 Weeks (4 Phases x 4 Weeks each)
+Team Size       : 2 Flutter Devs, 1 Backend Dev, 1 Designer, 1 PM/QA
+Sprint Length   : 2 Weeks per Sprint (8 total sprints)
+Methodology     : Agile Scrum with 2-week sprints
+Target Launch   : Week 16 — Soft Launch on App Store & Google Play
+Story Points    : Fibonacci scale: 1, 2, 3, 5, 8, 13
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1.  Project Overview & Timeline
+2.  Phase 1 — Foundation (Weeks 1-4)
+3.  Phase 2 — Core Features (Weeks 5-8)
+4.  Phase 3 — Polish & Performance (Weeks 9-12)
+5.  Phase 4 — Launch Preparation (Weeks 13-16)
+6.  Pre-Launch Checklist
+7.  Post-Launch Plan
+8.  Development Standards & Guidelines
+
+================================================================================
+1. PROJECT OVERVIEW & TIMELINE
+================================================================================
+
+1.1 HIGH-LEVEL PHASE TIMELINE
+-------------------------------
++-------------------------------+--------+--------+-----------------------------+
+| Phase                         | Start  | End    | Key Deliverables            |
++-------------------------------+--------+--------+-----------------------------+
+| Phase 1 — Foundation          | Week 1 | Week 4 | Setup, auth, DB schema,     |
+|                               |        |        | feed skeleton, CI/CD        |
++-------------------------------+--------+--------+-----------------------------+
+| Phase 2 — Core Features       | Week 5 | Week 8 | Posts, Stories, Reels,      |
+|                               |        |        | Explore, Follow, Comments   |
++-------------------------------+--------+--------+-----------------------------+
+| Phase 3 — Polish & Perf       | Week 9 | Week 12| Animations, themes, media   |
+|                               |        |        | opt., notifications, edge   |
++-------------------------------+--------+--------+-----------------------------+
+| Phase 4 — Launch Prep         | Week 13| Week 16| QA, beta, App Store submit, |
+|                               |        |        | monitoring, go-live         |
++-------------------------------+--------+--------+-----------------------------+
+
+1.2 TEAM ROLES & RESPONSIBILITIES
+-----------------------------------
++---------------------+-------+------------------------------------------------+
+| Role                | Count | Responsibilities                               |
++---------------------+-------+------------------------------------------------+
+| Flutter Dev (Lead)  | 1     | App architecture, BLoC setup, navigation,      |
+|                     |       | performance optimisation, code review          |
++---------------------+-------+------------------------------------------------+
+| Flutter Dev         | 1     | Feature screens, widgets, animations,          |
+|                     |       | unit/widget tests                              |
++---------------------+-------+------------------------------------------------+
+| Backend Dev         | 1     | API services, DB schema, media pipeline,       |
+|                     |       | Redis, DevOps/CI-CD                            |
++---------------------+-------+------------------------------------------------+
+| UI/UX Designer      | 1     | Figma designs, design system, assets,          |
+|                     |       | UX review, prototype handoff                   |
++---------------------+-------+------------------------------------------------+
+| PM / QA             | 1     | Sprint planning, ticket management,            |
+|                     |       | manual QA, release coordination                |
++---------------------+-------+------------------------------------------------+
+
+Owner codes used in task tables:
+  FE  = Flutter Developer
+  BE  = Backend Developer
+  QA  = QA / PM
+  DES = Designer
+
+================================================================================
+2. PHASE 1 — FOUNDATION (WEEKS 1-4)
+================================================================================
+
+PHASE GOAL:
+Establish all project infrastructure so development can move at maximum
+velocity. By end of Week 4:
+  - Auth flow works end-to-end on real devices
+  - Feed displays dummy data with correct UI
+  - CI/CD pipeline deploys builds automatically
+  - DB schema fully migrated in staging environment
+
+--------------------------------------------------------------------------------
+SPRINT 1 — PROJECT SETUP & INFRASTRUCTURE (Weeks 1-2)
+--------------------------------------------------------------------------------
+
+BACKEND TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Initialise Node.js/Fastify       | Monorepo setup, ESLint, Prettier,| BE | 3  |
+| project                          | TypeScript config                |    |    |
++----------------------------------+----------------------------------+----+----+
+| PostgreSQL schema v1             | Run all migration files via      | BE | 5  |
+|                                  | Prisma, seed data scripts        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Redis setup                      | ElastiCache config, connection   | BE | 2  |
+|                                  | pool, cache utility module       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Auth service — register & login  | POST /auth/register, /auth/login,| BE | 5  |
+|                                  | JWT generation (access + refresh)|    |    |
++----------------------------------+----------------------------------+----+----+
+| Auth service — OAuth             | Google & Apple Sign In           | BE | 5  |
+|                                  | server-side token validation     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Refresh token rotation           | /auth/refresh endpoint, token DB | BE | 3  |
+|                                  | storage, rotation on each use    |    |    |
++----------------------------------+----------------------------------+----+----+
+| S3 upload URL generation         | POST /media/upload-url signed    | BE | 3  |
+|                                  | URL endpoint for direct uploads  |    |    |
++----------------------------------+----------------------------------+----+----+
+| CI/CD pipeline                   | GitHub Actions: test, lint,      | BE | 5  |
+|                                  | build Docker, push to ECR        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Staging environment              | AWS ECS Fargate staging, RDS,    | BE | 5  |
+|                                  | ElastiCache provisioned          |    |    |
++----------------------------------+----------------------------------+----+----+
+  BACKEND SPRINT 1 TOTAL: 36 points
+
+FLUTTER TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Flutter project initialisation   | Flutter 3.16+, clean arch        | FE | 3  |
+|                                  | folders, get_it DI setup         |    |    |
++----------------------------------+----------------------------------+----+----+
+| go_router navigation setup       | Shell routes, tab navigation,    | FE | 5  |
+|                                  | auth guard, deep link config     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Theme system                     | ThemeData light + dark, all      | FE | 5  |
+|                                  | colour tokens, text styles,      |    |    |
+|                                  | AppSpacing constants class       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Dio HTTP client                  | Base URL, AuthInterceptor (JWT), | FE | 3  |
+|                                  | RefreshInterceptor (retry 401)   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Auth — Login screen              | Email/password form, validation, | FE | 5  |
+|                                  | Google Sign In button            |    |    |
++----------------------------------+----------------------------------+----+----+
+| Auth — Register screen           | Multi-step: name, email,         | FE | 5  |
+|                                  | password, username check         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Auth — Email verification        | 6-cell OTP input widget,         | FE | 3  |
+|                                  | auto-advance, resend option      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Secure token storage             | flutter_secure_storage wrapper   | FE | 2  |
+|                                  | service for JWT and refresh token|    |    |
++----------------------------------+----------------------------------+----+----+
+| Splash screen                    | flutter_native_splash config +   | FE | 2  |
+|                                  | animated logo reveal screen      |    |    |
++----------------------------------+----------------------------------+----+----+
+  FLUTTER SPRINT 1 TOTAL: 33 points
+
+SPRINT 1 — DEFINITION OF DONE:
+  - Auth flow works end-to-end on real iOS and Android devices
+  - User can register, verify email, and login successfully
+  - JWT tokens stored securely in Keychain (iOS) / Keystore (Android)
+  - CI/CD runs on every PR, deploys to staging on merge to main
+  - All API endpoints return correct responses in Postman/Insomnia
+
+--------------------------------------------------------------------------------
+SPRINT 2 — CORE SCREENS SKELETON & USER PROFILES (Weeks 3-4)
+--------------------------------------------------------------------------------
+
+BACKEND TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| User profile endpoints           | GET /users/:username,            | BE | 3  |
+|                                  | PATCH /users/me, GET /users/me   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Follow/unfollow endpoints        | POST & DELETE /users/:id/follow, | BE | 3  |
+|                                  | follower/following list endpoints|    |    |
++----------------------------------+----------------------------------+----+----+
+| Suggested users endpoint         | GET /users/suggestions —         | BE | 3  |
+|                                  | interest-based algorithm v1      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Feed endpoint (skeleton)         | GET /feed — paginated dummy      | BE | 5  |
+|                                  | posts from DB, cursor pagination |    |    |
++----------------------------------+----------------------------------+----+----+
+| Onboarding interests             | POST /users/interests,           | BE | 2  |
+|                                  | GET /interests (categories list) |    |    |
++----------------------------------+----------------------------------+----+----+
+| Rate limiting middleware         | Per-IP and per-user rate limits  | BE | 3  |
+|                                  | on all endpoints                 |    |    |
++----------------------------------+----------------------------------+----+----+
+| Error handling middleware        | Global error handler, Zod        | BE | 2  |
+|                                  | validation error formatting      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Logging setup                    | Winston structured JSON logging, | BE | 2  |
+|                                  | request/response logging         |    |    |
++----------------------------------+----------------------------------+----+----+
+  BACKEND SPRINT 2 TOTAL: 23 points
+
+FLUTTER TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Main shell — BottomNavigationBar | 5-tab shell, nested navigators,  | FE | 3  |
+|                                  | active state, brand styling      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Home feed screen skeleton        | Stories bar placeholder + post   | FE | 5  |
+|                                  | list with shimmer loading        |    |    |
++----------------------------------+----------------------------------+----+----+
+| PostCard widget                  | Avatar, username, image          | FE | 5  |
+|                                  | placeholder, action bar — full   |    |    |
+|                                  | layout matching UIUX doc specs   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Profile screen — own             | Header (avatar, stats,           | FE | 8  |
+|                                  | highlights row), post grid       |    |    |
+|                                  | (3-col), tabs (Posts/Reels)      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Edit profile screen              | Form: avatar upload, name,       | FE | 5  |
+|                                  | username, bio, website link      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Onboarding flow                  | Interest selection grid,         | FE | 5  |
+|                                  | suggested follows screen         |    |    |
++----------------------------------+----------------------------------+----+----+
+| UserProfileScreen (other user)   | Public profile, follow button,   | FE | 5  |
+|                                  | posts grid, stats row            |    |    |
++----------------------------------+----------------------------------+----+----+
+| Follow/unfollow BLoC             | FollowBloc with optimistic UI    | FE | 3  |
+|                                  | update + API sync, rollback      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Image picker integration         | image_picker + permission_handler| FE | 3  |
+|                                  | + preview widget                 |    |    |
++----------------------------------+----------------------------------+----+----+
+  FLUTTER SPRINT 2 TOTAL: 42 points
+
+SPRINT 2 — DEFINITION OF DONE:
+  - Users can complete onboarding and set up profile
+  - Main shell with all 5 tabs is navigable on real devices
+  - Follow/unfollow works with optimistic UI and server confirmation
+  - Profile screen renders real API data in staging environment
+
+================================================================================
+3. PHASE 2 — CORE FEATURES (WEEKS 5-8)
+================================================================================
+
+PHASE GOAL:
+All primary content features are functional end-to-end. By end of Week 8:
+  - Users can create posts, view a scrollable feed, watch and upload Reels
+  - 24-hour Stories work with viewer tracking
+  - Likes and comments work across posts and reels
+  - Explore feed shows real trending content
+  - Push notifications delivered for social interactions
+
+--------------------------------------------------------------------------------
+SPRINT 3 — POSTS, FEED & SOCIAL INTERACTIONS (Weeks 5-6)
+--------------------------------------------------------------------------------
+
+BACKEND TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Post creation endpoint           | POST /posts — validate, save,    | BE | 5  |
+|                                  | trigger media processing Lambda  |    |    |
++----------------------------------+----------------------------------+----+----+
+| Post detail & delete             | GET /posts/:id,                  | BE | 2  |
+|                                  | DELETE /posts/:id (soft delete)  |    |    |
++----------------------------------+----------------------------------+----+----+
+| Feed algorithm v1                | Chronological feed with basic    | BE | 8  |
+|                                  | engagement score boost           |    |    |
++----------------------------------+----------------------------------+----+----+
+| Like / unlike endpoints          | POST & DELETE /posts/:id/like    | BE | 3  |
+|                                  | counter update + notification    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Save / unsave endpoints          | POST & DELETE /posts/:id/save,   | BE | 3  |
+|                                  | GET /users/me/saved              |    |    |
++----------------------------------+----------------------------------+----+----+
+| Comments CRUD                    | GET, POST /posts/:id/comments,   | BE | 5  |
+|                                  | DELETE /comments/:id, replies    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Image processing Lambda          | Resize to 4 variants, WebP       | BE | 8  |
+|                                  | conversion via Sharp             |    |    |
++----------------------------------+----------------------------------+----+----+
+| Hashtag extraction               | Auto-extract from caption,       | BE | 3  |
+|                                  | upsert hashtags, junction table  |    |    |
++----------------------------------+----------------------------------+----+----+
+| Feed Redis caching               | Cache paginated feed, 5-min TTL, | BE | 5  |
+|                                  | invalidation on new post         |    |    |
++----------------------------------+----------------------------------+----+----+
+  BACKEND SPRINT 3 TOTAL: 42 points
+
+FLUTTER TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Create post flow (5 screens)     | MediaSelection -> EditMedia ->   | FE | 13 |
+|                                  | Filter -> Caption -> Publish     |    |    |
++----------------------------------+----------------------------------+----+----+
+| PostCard — real data             | Connect to API,                  | FE | 5  |
+|                                  | CachedNetworkImage with          |    |    |
+|                                  | blur-up placeholder              |    |    |
++----------------------------------+----------------------------------+----+----+
+| Infinite scroll feed             | infinite_scroll_pagination with  | FE | 5  |
+|                                  | cursor-based pagination          |    |    |
++----------------------------------+----------------------------------+----+----+
+| Pull to refresh                  | Custom Lottie pull-to-refresh    | FE | 3  |
+|                                  | animation, spring physics        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Like animation — double tap      | GestureDetector double-tap ->    | FE | 5  |
+|                                  | Lottie heart burst at tap pos    |    |    |
++----------------------------------+----------------------------------+----+----+
+| LikeBloc + SaveBloc              | Optimistic updates with rollback | FE | 5  |
+|                                  | on API error for both            |    |    |
++----------------------------------+----------------------------------+----+----+
+| CommentBottomSheet               | CommentBloc, paginated list,     | FE | 8  |
+|                                  | reply input, @mention support    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Image filter screen              | ColorFiltered widget, 12 preset  | FE | 5  |
+|                                  | filters, intensity slider        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Image crop tool                  | image_cropper with aspect ratio  | FE | 3  |
+|                                  | presets (1:1, 4:5, 16:9)         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Post detail screen               | Full post view, pinch-to-zoom    | FE | 5  |
+|                                  | (photo_view), related posts grid |    |    |
++----------------------------------+----------------------------------+----+----+
+  FLUTTER SPRINT 3 TOTAL: 57 points
+
+SPRINT 3 — DEFINITION OF DONE:
+  - Complete post creation flow works on device with real S3 upload
+  - Home feed loads real posts with infinite scroll working
+  - Likes and comments work with optimistic UI + server confirmation
+  - Image processing Lambda produces all 4 variants in < 10 seconds
+
+--------------------------------------------------------------------------------
+SPRINT 4 — REELS, STORIES & EXPLORE (Weeks 7-8)
+--------------------------------------------------------------------------------
+
+BACKEND TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Reel upload endpoint             | POST /reels — accept video,      | BE | 5  |
+|                                  | trigger FFmpeg transcoding job   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Reel feed endpoint               | GET /reels/feed — algorithmic    | BE | 5  |
+|                                  | reel queue, cursor pagination    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Video transcoding job            | BullMQ job: FFmpeg to            | BE | 13 |
+|                                  | 480p/720p/1080p + thumbnail      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Stories CRUD                     | POST /stories, GET /stories/feed,| BE | 5  |
+|                                  | GET /stories/:userId, DELETE     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Story views tracking             | POST /stories/:id/view —         | BE | 2  |
+|                                  | upsert story_views, increment    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Explore feed endpoint            | GET /explore/feed — trending     | BE | 5  |
+|                                  | posts/reels grid, 15-min cache   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Search endpoint                  | GET /search?q=&type= — users,    | BE | 5  |
+|                                  | hashtags, locations with FTS     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Hashtag page endpoint            | GET /hashtags/:name/posts —      | BE | 3  |
+|                                  | top + recent posts paginated     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Push notification service        | FCM integration for like,        | BE | 5  |
+|                                  | comment, follow, story notifs    |    |    |
++----------------------------------+----------------------------------+----+----+
+  BACKEND SPRINT 4 TOTAL: 48 points
+
+FLUTTER TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Reels feed screen                | PageView vertical scroll,        | FE | 8  |
+|                                  | VideoPlayer auto-play, snap      |    |    |
+|                                  | physics, looping                 |    |    |
++----------------------------------+----------------------------------+----+----+
+| Reel card widget                 | Full-screen video, right action  | FE | 8  |
+|                                  | bar (like/comment/share/audio),  |    |    |
+|                                  | creator info overlay             |    |    |
++----------------------------------+----------------------------------+----+----+
+| Create reel flow                 | Camera/gallery -> VideoEditor -> | FE | 13 |
+|                                  | Audio -> Caption -> Publish      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Story viewer screen              | Full-screen stories, progress    | FE | 8  |
+|                                  | bars, tap zones, swipe gestures, |    |    |
+|                                  | Hero animation from avatar       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Create story flow                | Camera capture -> StoryEdit      | FE | 8  |
+|                                  | (text/stickers) -> Privacy ->    |    |    |
+|                                  | Publish                          |    |    |
++----------------------------------+----------------------------------+----+----+
+| Story rings in home feed         | StoryBar horizontal scroll,      | FE | 5  |
+|                                  | gradient rings, viewed state,    |    |    |
+|                                  | 'Your Story' ring                |    |    |
++----------------------------------+----------------------------------+----+----+
+| Explore screen                   | Algorithm grid (3-col, varied    | FE | 5  |
+|                                  | cell sizes for featured content) |    |    |
++----------------------------------+----------------------------------+----+----+
+| Search screen                    | Tabbed results (Top/Users/Tags/  | FE | 5  |
+|                                  | Places), real-time suggestions   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Hashtag page                     | Tag header, post count,          | FE | 3  |
+|                                  | posts grid, follow tag CTA       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Notifications screen             | Grouped list, tap routing,       | FE | 5  |
+|                                  | unread badges, mark as read      |    |    |
++----------------------------------+----------------------------------+----+----+
+  FLUTTER SPRINT 4 TOTAL: 68 points
+
+SPRINT 4 — DEFINITION OF DONE:
+  - Reels upload, transcode, and play correctly on device
+  - Stories create, display, auto-expire at 24h, track views
+  - Explore feed shows real trending content with correct algorithm
+  - Push notifications delivered on real iOS and Android devices
+
+================================================================================
+4. PHASE 3 — POLISH & PERFORMANCE (WEEKS 9-12)
+================================================================================
+
+PHASE GOAL:
+Elevate the app from functional to premium. By end of Week 12:
+  - All animations implemented and running at 60fps
+  - Dark mode is pixel-perfect on all screen types including OLED
+  - Media loads progressively with blur-up technique
+  - Performance meets all targets on low-end devices
+  - All edge cases and error states handled gracefully
+
+--------------------------------------------------------------------------------
+SPRINT 5 — ANIMATIONS & DARK MODE (Weeks 9-10)
+--------------------------------------------------------------------------------
+
+ANIMATION TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Like heart Lottie animation      | Custom Lottie JSON for double-   | FE | 3  |
+|                                  | tap heart burst (particle effect)|    |    |
++----------------------------------+----------------------------------+----+----+
+| Story ring gradient animation    | AnimationController rotating     | FE | 3  |
+|                                  | gradient ring, viewed/unviewed   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Follow button transition         | AnimatedSwitcher: outline->      | FE | 2  |
+|                                  | filled morph with colour fade    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Hero screen transitions          | Hero animations: grid->detail,   | FE | 5  |
+|                                  | avatar->story viewer, expand     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Pull-to-refresh Lottie           | Brand Lottie spinner, spring     | FE | 3  |
+|                                  | physics release animation        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Bottom sheet spring physics      | SpringSimulation for open/close, | FE | 3  |
+|                                  | drag handle interaction          |    |    |
++----------------------------------+----------------------------------+----+----+
+| Reel swipe spring snap           | Custom ScrollPhysics for         | FE | 3  |
+|                                  | vertical reel paging, natural    |    |    |
+|                                  | deceleration curve               |    |    |
++----------------------------------+----------------------------------+----+----+
+| Tab indicator slide              | AnimatedPositioned brand dot     | FE | 2  |
+|                                  | sliding between tabs             |    |    |
++----------------------------------+----------------------------------+----+----+
+| Bookmark fill animation          | Icon outline->filled, scale      | FE | 2  |
+|                                  | spring on save                   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Story advance transition         | Scale + fade + slide (250ms,     | FE | 3  |
+|                                  | Curves.easeOutCubic)             |    |    |
++----------------------------------+----------------------------------+----+----+
+
+DARK MODE TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Complete dark theme tokens       | All colorScheme tokens for dark, | FE | 3  |
+|                                  | test on OLED (true black)        |    |    |
++----------------------------------+----------------------------------+----+----+
+| AnimatedTheme wrapper            | 400ms cross-fade on theme switch | FE | 2  |
+|                                  | (no abrupt flash on toggle)      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Theme persistence                | Save theme pref to              | FE | 1  |
+|                                  | SharedPreferences, apply before  |    |    |
+|                                  | first frame render               |    |    |
++----------------------------------+----------------------------------+----+----+
+| System theme auto-detect         | MediaQuery.platformBrightness    | FE | 1  |
+|                                  | listener, reactive switch        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Appearance settings screen       | Light/Dark/System selector with  | FE | 2  |
+|                                  | live preview of both themes      |    |    |
++----------------------------------+----------------------------------+----+----+
+| reduceMotion compliance          | MediaQuery.disableAnimations     | FE | 2  |
+|                                  | check on all animations          |    |    |
++----------------------------------+----------------------------------+----+----+
+  SPRINT 5 TOTAL: 40 points
+
+SPRINT 5 — DEFINITION OF DONE:
+  - All animations from UI/UX doc section 7 are implemented
+  - Dark mode passes visual QA on iPhone (OLED) and Android (OLED)
+  - Theme switch is smooth with no white flash
+  - reduceMotion accessibility setting disables all animations correctly
+
+--------------------------------------------------------------------------------
+SPRINT 6 — PERFORMANCE & ERROR HANDLING (Weeks 11-12)
+--------------------------------------------------------------------------------
+
+PERFORMANCE TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Feed performance audit           | Flutter DevTools CPU profiler on | FE | 8  |
+|                                  | feed scroll — fix all frame drops|    |    |
+|                                  | Target: consistent 60fps         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Image cache manager              | Custom CacheManager: max 200MB   | FE | 5  |
+|                                  | disk, stale-while-revalidate     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Progressive image loading        | Blur-up: 50x50 blurred ->        | FE | 3  |
+|                                  | AnimatedSwitcher full-res fade   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Video pre-buffering              | Initialize VideoPlayerController | FE | 5  |
+|                                  | 2 reels ahead in PageView        |    |    |
++----------------------------------+----------------------------------+----+----+
+| JSON parsing in isolate          | compute() for feed API responses | FE | 3  |
+|                                  | larger than 50 items             |    |    |
++----------------------------------+----------------------------------+----+----+
+| Hive offline cache               | Cache last feed page, stories,   | FE | 5  |
+|                                  | own profile for offline fallback |    |    |
++----------------------------------+----------------------------------+----+----+
+| RepaintBoundary audit            | Add around all animated widgets  | FE | 2  |
+|                                  | and media items in lists         |    |    |
++----------------------------------+----------------------------------+----+----+
+| App size optimisation            | Tree-shake icons, compress       | FE | 3  |
+|                                  | assets, deferred loading for     |    |    |
+|                                  | Reels editor feature             |    |    |
++----------------------------------+----------------------------------+----+----+
+| Backend query optimisation       | EXPLAIN ANALYZE all feed/explore | BE | 5  |
+|                                  | queries, add missing indexes     |    |    |
++----------------------------------+----------------------------------+----+----+
+| API response compression         | gzip middleware on all JSON      | BE | 2  |
+|                                  | responses in production          |    |    |
++----------------------------------+----------------------------------+----+----+
+
+ERROR HANDLING TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Network error handling           | Dio interceptor: retry logic     | FE | 3  |
+|                                  | (3 attempts, exp. backoff),      |    |    |
+|                                  | error type classification        |    |    |
++----------------------------------+----------------------------------+----+----+
+| All empty states                 | Illustrated empty states for:    | FE | 5  |
+|                                  | feed, explore, saved, notifs,    |    |    |
+|                                  | search (SVG illustrations)       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Upload failure and retry         | Failed upload saved as draft in  | FE | 3  |
+|                                  | Hive, retry queue with progress  |    |    |
++----------------------------------+----------------------------------+----+----+
+| Story expired handling           | Graceful fallback if story       | FE | 2  |
+|                                  | expired mid-view, auto-advance   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Offline mode banner              | connectivity_plus stream: show   | FE | 3  |
+|                                  | banner, use cached content       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Content report flow              | Report bottom sheet: reason      | FE | 3  |
+|                                  | selector, submit, confirmation   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Block user flow                  | Block from '...' menu, blocked   | FE | 5  |
+|                                  | profile view, feed filtering     | +BE|    |
++----------------------------------+----------------------------------+----+----+
+| Rate limit graceful UI           | 429 response -> 'slow down'      | FE | 2  |
+|                                  | message with countdown timer     |    |    |
++----------------------------------+----------------------------------+----+----+
+  SPRINT 6 TOTAL: 67 points
+
+SPRINT 6 — DEFINITION OF DONE:
+  - Feed scrolls at 60fps on Pixel 6 and iPhone 12 (verified in DevTools)
+  - All 6 empty states have illustrations and clear CTAs
+  - App works in offline mode showing cached content with banner
+  - Upload failure saves draft and shows retry option
+  - App size: Android < 25MB, iOS < 30MB (verified in release build)
+
+================================================================================
+5. PHASE 4 — LAUNCH PREPARATION (WEEKS 13-16)
+================================================================================
+
+PHASE GOAL:
+Ship a polished, store-approved application. By end of Week 16:
+  - v1.0 is live on App Store and Google Play
+  - Beta testers have validated all core flows
+  - Crash-free rate is above 99.9%
+  - Monitoring dashboard is operational
+
+--------------------------------------------------------------------------------
+SPRINT 7 — QA, BETA TESTING & BUG FIXES (Weeks 13-14)
+--------------------------------------------------------------------------------
+
+QA TASKS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Device testing matrix            | iPhone SE/13/15 Pro, Pixel 6,    | QA | 5  |
+|                                  | Samsung A54, OnePlus 9           |    |    |
++----------------------------------+----------------------------------+----+----+
+| Full regression test             | Manual test all user flows       | QA | 8  |
+|                                  | against written test cases       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Accessibility audit              | VoiceOver (iOS) + TalkBack       | QA | 5  |
+|                                  | (Android) full app walkthrough   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Performance testing              | Flutter DevTools profiling on    | FE | 3  |
+|                                  | slowest target device            |    |    |
++----------------------------------+----------------------------------+----+----+
+| Network condition testing        | Test on 3G/slow network via      | QA | 3  |
+|                                  | Network Link Conditioner         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Security penetration test        | OWASP mobile top 10 checklist,   | BE | 5  |
+|                                  | API auth bypass attempts         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Beta TestFlight release          | TestFlight (iOS) + Google Play   | BE | 3  |
+|                                  | Internal Track (Android) setup   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Crash monitoring live            | Firebase Crashlytics + Datadog   | BE | 3  |
+|                                  | dashboards live in staging       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Legal review                     | ToS, Privacy Policy, GDPR        | QA | 3  |
+|                                  | compliance review completed      |    |    |
++----------------------------------+----------------------------------+----+----+
+| Widget tests                     | Widget tests for: Login, Feed,   | FE | 8  |
+|                                  | PostCard, StoryViewer, Reels,    |    |    |
+|                                  | Profile, CommentSheet            |    |    |
++----------------------------------+----------------------------------+----+----+
+  SPRINT 7 TOTAL: 46 points (+ 16pts bug fix buffer)
+
+BUG FIX ALLOCATION:
+  Reserve 40% of Sprint 7 capacity (~16 story points) for fixing bugs
+  found during QA and beta testing.
+    P0 bugs (critical)  : Must be fixed BEFORE launch, block release
+    P1 bugs (high)      : Address in Sprint 7/8, delay if needed
+    P2 bugs (medium)    : Tracked for v1.1, do not block launch
+
+--------------------------------------------------------------------------------
+SPRINT 8 — STORE SUBMISSION & LAUNCH (Weeks 15-16)
+--------------------------------------------------------------------------------
+
+APP STORE SUBMISSION (iOS)
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| App Store Connect setup          | App ID, bundle ID, certificates, | BE | 2  |
+|                                  | provisioning profiles            |    |    |
++----------------------------------+----------------------------------+----+----+
+| App Store metadata               | Title, description, keywords,    | QA | 3  |
+|                                  | screenshots (all device sizes)   |    |    |
++----------------------------------+----------------------------------+----+----+
+| Privacy nutrition label          | Complete App Privacy section in  | QA | 2  |
+|                                  | App Store Connect                |    |    |
++----------------------------------+----------------------------------+----+----+
+| Age rating                       | Content questionnaire, confirm   | QA | 1  |
+|                                  | 12+ rating                       |    |    |
++----------------------------------+----------------------------------+----+----+
+| Final IPA build                  | flutter build ipa --release with | FE | 2  |
+|                                  | production env, code signed      |    |    |
++----------------------------------+----------------------------------+----+----+
+| App Store submission             | Submit for review, respond to    | QA | 2  |
+|                                  | reviewer feedback within 24h     |    |    |
++----------------------------------+----------------------------------+----+----+
+
+GOOGLE PLAY SUBMISSION (Android)
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Play Console setup               | App signing by Google Play,      | BE | 2  |
+|                                  | upload key configuration         |    |    |
++----------------------------------+----------------------------------+----+----+
+| Play Store listing               | Title, description, feature      | QA | 3  |
+|                                  | graphic, screenshots (phone +    |    |    |
+|                                  | tablet sizes)                    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Data safety form                 | Complete Data Safety section in  | QA | 2  |
+|                                  | Play Console                     |    |    |
++----------------------------------+----------------------------------+----+----+
+| Content rating questionnaire     | IARC questionnaire completion    | QA | 1  |
++----------------------------------+----------------------------------+----+----+
+| Final AAB build                  | flutter build appbundle          | FE | 2  |
+|                                  | --release with production env    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Play Store submission            | Submit to production, staged     | QA | 2  |
+|                                  | rollout: 10% -> 50% -> 100%      |    |    |
++----------------------------------+----------------------------------+----+----+
+
+LAUNCH DAY OPERATIONS
++----------------------------------+----------------------------------+----+----+
+| Task                             | Description                      | OWN| PTS|
++----------------------------------+----------------------------------+----+----+
+| Production env validation        | Full smoke test on production    | BE | 3  |
+|                                  | URLs before store go-live        |    |    |
++----------------------------------+----------------------------------+----+----+
+| Monitoring dashboards            | Datadog: API latency, error rate,| BE | 3  |
+|                                  | DAU, feed load times all live    |    |    |
++----------------------------------+----------------------------------+----+----+
+| Rollback plan documented         | ECS task definition rollback     | BE | 2  |
+|                                  | procedure documented and tested  |    |    |
++----------------------------------+----------------------------------+----+----+
+| On-call rotation                 | PagerDuty escalation path for    | BE | 1  |
+|                                  | P0 incidents set up              |    |    |
++----------------------------------+----------------------------------+----+----+
+| CDN warm-up                      | Pre-warm CloudFront for expected | BE | 1  |
+|                                  | launch traffic regions           |    |    |
++----------------------------------+----------------------------------+----+----+
+  SPRINT 8 TOTAL: 32 points
+
+================================================================================
+6. PRE-LAUNCH CHECKLIST
+================================================================================
+
+6.1 TECHNICAL CHECKLIST
+------------------------
+  [ ] All P0 and P1 bugs resolved and verified in production
+  [ ] App passes Apple App Store review guidelines (v5.x)
+  [ ] App passes Google Play Developer Policy compliance
+  [ ] Crash-free rate > 99.9% in beta (Firebase Crashlytics)
+  [ ] All API endpoints respond < 500ms at P95 on load test
+  [ ] Media CDN serving all variants (thumb/small/medium/hd)
+  [ ] Push notifications working on iOS (APNs) and Android (FCM)
+  [ ] JWT refresh token rotation working correctly in production
+  [ ] Dark mode and light mode both pass visual QA on all device sizes
+  [ ] VoiceOver (iOS) and TalkBack (Android) flows tested and passing
+  [ ] App size: Android AAB < 25MB, iOS IPA < 30MB
+  [ ] Deep links (story open, post open) working from push notification
+  [ ] Offline mode gracefully degrades (no crash, shows cached content)
+  [ ] Video upload tested on 3G connection (under Network Link Conditioner)
+  [ ] Image upload compression and quality verified on high-res device
+  [ ] Rate limiting verified (100/min unauth, 1000/min auth)
+  [ ] SQL injection and XSS protection verified via penetration test
+  [ ] All secrets in AWS Secrets Manager (no hardcoded credentials)
+  [ ] Database backups automated and restore procedure verified
+  [ ] GDPR-compliant data deletion flow (account delete + data export)
+
+6.2 CONTENT & LEGAL CHECKLIST
+-------------------------------
+  [ ] Privacy Policy published at permanent public URL
+  [ ] Terms of Service published at permanent public URL
+  [ ] Community Guidelines document published in-app and on web
+  [ ] COPPA compliance: users confirm age 13+ during registration
+  [ ] DMCA takedown process documented and contact email set up
+  [ ] Content moderation queue operational with moderator on-call
+  [ ] App Store screenshots and preview video ready (all device sizes)
+  [ ] App description, keywords, subtitle finalised for both stores
+  [ ] Support email address set up and monitored (support@vibesnap.app)
+  [ ] Feature flag system in place for emergency feature disabling
+
+================================================================================
+7. POST-LAUNCH PLAN
+================================================================================
+
+7.1 WEEKS 17-20: STABILISATION
+--------------------------------
+  - Monitor crash rate daily — hotfix P0 crashes within 4 hours
+  - Weekly sprint reviews of user feedback from App Store reviews
+  - A/B test feed algorithm: engagement-weighted vs chronological
+  - Performance monitoring for cold start regressions on new devices
+  - Respond to all 1-3 star App Store reviews within 48 hours
+  - Weekly infrastructure cost review (CDN, DB, Lambda)
+
+7.2 v1.1 PLANNED IMPROVEMENTS (Weeks 17-24)
+---------------------------------------------
++----------------------------+-----------------------------+----------+
+| Feature                    | Description                 | Priority |
++----------------------------+-----------------------------+----------+
+| Close Friends Lists        | Curated list for story      | High     |
+|                            | sharing — privacy feature   |          |
++----------------------------+-----------------------------+----------+
+| Share to Story             | Re-share any post/reel as   | High     |
+|                            | a story sticker             |          |
++----------------------------+-----------------------------+----------+
+| Post Insights (Creator)    | Like/comment/save/reach     | High     |
+|                            | analytics per post          |          |
++----------------------------+-----------------------------+----------+
+| Story Highlights Editor    | Edit highlight cover from   | Medium   |
+|                            | story frames                |          |
++----------------------------+-----------------------------+----------+
+| Comment Pinning            | Post author can pin top 3   | Medium   |
+|                            | comments                    |          |
++----------------------------+-----------------------------+----------+
+| Hide Like Counts           | User opt-in to hide public  | Medium   |
+|                            | like counts                 |          |
++----------------------------+-----------------------------+----------+
+| Post Scheduling            | Schedule posts for future   | Medium   |
+|                            | time (creator tool)         |          |
++----------------------------+-----------------------------+----------+
+| Collaborative Posts        | Tag second author on a post | Low      |
++----------------------------+-----------------------------+----------+
+
+7.3 v2.0 ROADMAP — DIRECT MESSAGING (Q3 2026)
+-----------------------------------------------
+DM is the most requested feature and is planned for v2.0.
+Architecture requires:
+  - Dedicated messaging service with Socket.IO WebSocket connections
+  - Message persistence in PostgreSQL
+  - End-to-end encryption
+  - Timeline: 8-week parallel track alongside v1.x maintenance
+
+Feature scope:
+  - Message types: text, emoji reactions, shared post/reel links,
+    disappearing messages
+  - Privacy: message request system (non-followers can only request)
+  - Read receipts: double-tick with opt-out in settings
+  - Push notifications: grouped by conversation with preview text
+
+================================================================================
+8. DEVELOPMENT STANDARDS & GUIDELINES
+================================================================================
+
+8.1 FLUTTER CODE STANDARDS
+----------------------------
+  - Use flutter_lints + custom lint rules
+    (no print statements, no var, require const where possible)
+  - All BLoC events and states documented with inline comments
+  - Every feature must have:
+      Unit tests for use cases and repositories
+      Widget tests for key screen flows
+  - Code coverage target:
+      Domain/data layers : 70%+
+      Presentation layer : 50%+
+  - No hardcoded strings — all UI text in constants file (l10n-ready)
+  - All colours via ThemeData.colorScheme — no hardcoded hex in widgets
+  - PR template must include:
+      Screenshots or screen recording for UI changes
+      Test evidence for logic changes
+
+8.2 BACKEND CODE STANDARDS
+----------------------------
+  - All endpoints have Zod input validation — no raw req.body access
+  - All DB queries via Prisma ORM — no raw SQL except complex analytics
+  - Every service returns Either<Error, Data> type — no unhandled throws
+  - All API changes require updated OpenAPI/Swagger docs before merge
+  - Migration files are immutable once merged to main
+    NEVER edit an existing migration file
+  - Secrets: never in code, always from environment or AWS Secrets Manager
+
+8.3 GIT WORKFLOW
+-----------------
+BRANCH NAMING:
+  feat/      -> new feature        (feat/create-post-flow)
+  fix/       -> bug fix            (fix/story-ring-animation)
+  perf/      -> performance        (perf/feed-scroll-jank)
+  refactor/  -> code refactoring   (refactor/auth-bloc)
+  chore/     -> build/CI/config    (chore/update-dependencies)
+
+COMMIT FORMAT (Conventional Commits):
+  feat(auth): add Google Sign In button with haptic feedback
+  fix(feed): resolve image loading jank on scroll back up
+  perf(reels): pre-buffer next video 2 items ahead in PageView
+  chore(deps): update flutter_bloc to 8.1.4
+
+PR RULES:
+  - Minimum 1 approving review before merge
+  - All CI checks must pass (tests + lint + build)
+  - No direct pushes to main branch
+  - Squash merge to keep main history clean and readable
+
+8.4 DEFINITION OF DONE (ALL STORIES)
+--------------------------------------
+Every story is only "done" when ALL of the following are true:
+  1. Code written and self-reviewed — no TODOs, no debug print logs
+  2. Unit/widget tests written and passing (where applicable)
+  3. Code reviewed and approved by at least 1 other developer
+  4. CI pipeline green (tests + lint + build all pass)
+  5. Feature tested on both iOS and Android real devices
+  6. Dark mode and light mode both tested visually
+  7. Accessibility: screen reader can navigate the new UI element
+  8. API documentation updated (if backend endpoint was changed)
+  9. No regression in existing features (smoke test run)
+ 10. PM has reviewed and accepted against the original ticket
+
+8.5 ENVIRONMENT SETUP
+----------------------
+  Three environments maintained throughout development:
+
+  Development (.env.development):
+    API_BASE_URL = https://api-dev.vibesnap.app/v1
+    CDN_URL = https://cdn-dev.vibesnap.app
+    LOG_LEVEL = debug
+
+  Staging (.env.staging):
+    API_BASE_URL = https://api-staging.vibesnap.app/v1
+    CDN_URL = https://cdn-staging.vibesnap.app
+    LOG_LEVEL = info
+
+  Production (.env.production):
+    API_BASE_URL = https://api.vibesnap.app/v1
+    CDN_URL = https://cdn.vibesnap.app
+    LOG_LEVEL = warn
+
+  Flutter build commands:
+    Dev     : flutter run --dart-define=ENV=development
+    Staging : flutter build apk --dart-define=ENV=staging
+    Prod    : flutter build appbundle --dart-define=ENV=production
+
+================================================================================
+END OF DOCUMENT — Implementation Plan v1.0
+© 2026 VibeSnap Inc. All rights reserved.
+================================================================================

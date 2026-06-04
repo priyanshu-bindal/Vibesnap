@@ -1,0 +1,495 @@
+================================================================================
+VIBESNAP — TECHNICAL REQUIREMENTS DOCUMENT (TRD)
+Version 1.0 | Flutter + Backend Architecture
+================================================================================
+
+DOCUMENT METADATA
+-----------------
+Version   : 1.0
+Platform  : Flutter 3.16+ / Dart 3.2+
+Backend   : Node.js + PostgreSQL + Redis
+Cloud     : AWS / Cloudflare
+Author    : Engineering Team
+Date      : June 2026
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. System Architecture
+2. Technology Stack
+3. API Design
+4. Media Processing Pipeline
+5. Database Architecture
+6. Security Architecture
+7. Performance Engineering
+8. DevOps & Infrastructure
+
+================================================================================
+1. SYSTEM ARCHITECTURE
+================================================================================
+
+1.1 ARCHITECTURE OVERVIEW
+--------------------------
+VibeSnap uses a three-tier architecture:
+  (1) Flutter mobile client
+  (2) RESTful API Gateway + Microservices backend
+  (3) Managed cloud data stores and CDN
+
+The client communicates exclusively via HTTPS REST API with WebSocket support
+for real-time notification updates.
+
+1.1.1 HIGH-LEVEL ARCHITECTURE DIAGRAM
+---------------------------------------
+
+  +-------------------------------------------------------+
+  |         Flutter Mobile App (iOS / Android)            |
+  |  Presentation Layer -> BLoC/Cubit -> Repository       |
+  |  Layer -> Data Sources (Remote API + Local Cache)     |
+  +------------------------+------------------------------+
+                           | HTTPS REST + WebSocket
+                           v
+  +-------------------------------------------------------+
+  |          API Gateway (Kong / AWS API Gateway)         |
+  |   Rate Limiting | Auth | SSL Termination | Routing    |
+  +------+----------+----------+---------+---------------+
+         |          |          |         |
+         v          v          v         v
+   +---------+  +-------+  +-------+  +-------+
+   |  Auth   |  | Feed  |  | Media |  | Notif |
+   | Service |  |Service|  |Service|  |Service|
+   +----+----+  +---+---+  +---+---+  +---+---+
+        |           |          |          |
+        v           v          v          v
+  +-------------------------------------------------------+
+  |                    Data Layer                         |
+  |  PostgreSQL  |  Redis Cache  |  S3/R2 + CloudFront   |
+  +-------------------------------------------------------+
+
+1.2 FLUTTER APP ARCHITECTURE
+------------------------------
+
+1.2.1 CLEAN ARCHITECTURE LAYERS
++-------------+---------------------------+------------------+------------------+
+| Layer       | Responsibility            | Flutter Package  | Pattern          |
++-------------+---------------------------+------------------+------------------+
+| Presentation| UI widgets, screens,      | flutter_bloc     | BLoC/Cubit       |
+|             | animations, themes        |                  |                  |
+| Domain      | Business logic, use cases,| Pure Dart        | Repository       |
+|             | entity models             |                  | Pattern          |
+| Data        | API calls, local DB,      | dio, hive,       | Repository Impl. |
+|             | cache management          | sqflite          |                  |
+| Core        | DI, routing, utils,       | get_it,          | Service Locator  |
+|             | constants, error handling | go_router        |                  |
++-------------+---------------------------+------------------+------------------+
+
+1.2.2 STATE MANAGEMENT — BLoC PATTERN
+---------------------------------------
+  // Example: PostBloc
+  abstract class PostEvent {}
+  class FetchFeedEvent extends PostEvent { final int page; }
+  class LikePostEvent extends PostEvent { final String postId; }
+
+  abstract class PostState {}
+  class PostInitial extends PostState {}
+  class PostLoading extends PostState {}
+  class PostLoaded extends PostState { final List<Post> posts; }
+  class PostError extends PostState { final String message; }
+
+  class PostBloc extends Bloc<PostEvent, PostState> {
+    final PostRepository _repo;
+    PostBloc(this._repo) : super(PostInitial()) {
+      on<FetchFeedEvent>(_onFetchFeed);
+      on<LikePostEvent>(_onLikePost);
+    }
+  }
+
+1.3 FOLDER STRUCTURE
+---------------------
+  lib/
+  ├── app/               # App entry, router, theme
+  ├── core/
+  │   ├── di/            # Dependency injection (get_it)
+  │   ├── errors/        # Failure classes
+  │   ├── network/       # Dio client, interceptors
+  │   ├── utils/         # Extensions, helpers
+  │   └── constants/     # Colors, sizes, strings
+  ├── features/
+  │   ├── auth/          # login, register, forgot_password
+  │   │   ├── data/      # datasources, models, repo_impl
+  │   │   ├── domain/    # entities, repo interface, use_cases
+  │   │   └── presentation/ # bloc, pages, widgets
+  │   ├── feed/
+  │   ├── reels/
+  │   ├── stories/
+  │   ├── profile/
+  │   ├── explore/
+  │   ├── notifications/
+  │   └── settings/
+  └── shared/
+      ├── widgets/       # Reusable UI components
+      ├── models/        # Shared data models
+      └── services/      # Analytics, crash reporting
+
+================================================================================
+2. TECHNOLOGY STACK
+================================================================================
+
+2.1 FRONTEND — FLUTTER PACKAGES
+---------------------------------
++---------------------------+----------+----------------------------------------+
+| Package                   | Version  | Purpose                                |
++---------------------------+----------+----------------------------------------+
+| flutter_bloc              | ^8.1.4   | State management (BLoC/Cubit)          |
+| go_router                 | ^13.0.0  | Declarative routing & deep links       |
+| get_it                    | ^7.6.7   | Dependency injection                   |
+| dio                       | ^5.4.3   | HTTP client with interceptors          |
+| cached_network_image      | ^3.3.1   | Image caching & lazy loading           |
+| video_player              | ^2.8.3   | Video playback (Reels/Stories)         |
+| image_picker              | ^1.0.7   | Camera & gallery media selection       |
+| flutter_image_compress    | ^2.1.0   | Client-side image compression          |
+| hive_flutter              | ^1.1.0   | Local NoSQL cache & offline data       |
+| shared_preferences        | ^2.2.3   | Key-value persistent settings          |
+| firebase_messaging        | ^14.7.10 | Push notifications (FCM)               |
+| firebase_analytics        | ^10.8.9  | User analytics & event tracking        |
+| firebase_crashlytics      | ^3.4.18  | Crash reporting                        |
+| lottie                    | ^3.0.0   | JSON-based premium animations          |
+| shimmer                   | ^3.0.0   | Loading skeleton placeholders          |
+| pull_to_refresh            | ^2.0.0   | Pull-to-refresh functionality          |
+| infinite_scroll_pagination| ^4.0.0   | Paginated feed loading                 |
+| photo_view                | ^0.14.0  | Pinch-to-zoom image viewer             |
+| image_cropper             | ^5.0.1   | Crop & aspect ratio tool               |
+| sign_in_with_apple        | ^6.1.0   | Apple Sign In                          |
+| google_sign_in            | ^6.2.1   | Google OAuth Sign In                   |
+| flutter_secure_storage    | ^9.0.0   | Secure token storage (Keychain)        |
+| permission_handler        | ^11.3.0  | Camera, storage, notification perms    |
+| timeago                   | ^3.6.1   | Human-readable timestamps              |
+| equatable                 | ^2.0.5   | Value equality for BLoC states         |
+| dartz                     | ^0.10.1  | Functional programming (Either type)   |
+| flutter_svg               | ^2.0.10+1| SVG icon rendering                     |
+| smooth_page_indicator     | ^1.1.0   | Story/carousel page indicators         |
++---------------------------+----------+----------------------------------------+
+
+2.2 BACKEND TECH STACK
+-----------------------
++-------------------------+---------+--------------------------------------+
+| Technology              | Version | Purpose                              |
++-------------------------+---------+--------------------------------------+
+| Node.js                 | 20 LTS  | API runtime                          |
+| Express.js / Fastify    | 4.x     | HTTP framework                       |
+| PostgreSQL              | 16      | Primary relational database          |
+| Redis                   | 7.x     | Cache + session + pub/sub            |
+| AWS S3 / Cloudflare R2  | Latest  | Object storage for media             |
+| CloudFront / Cloudflare | Latest  | CDN for media delivery               |
+| AWS Lambda              | Latest  | Background jobs, media processing    |
+| FFmpeg                  | 6.x     | Server-side video transcoding        |
+| Sharp                   | 0.33.x  | Server-side image processing         |
+| Bull / BullMQ           | 4.x     | Job queue (async processing)         |
+| Socket.IO               | 4.x     | WebSocket real-time notifications    |
+| JWT (jsonwebtoken)      | 9.x     | Auth token generation/verification   |
+| Bcrypt                  | 5.x     | Password hashing                     |
+| Zod                     | 3.x     | Schema validation                    |
+| Prisma ORM              | 5.x     | Database ORM + migrations            |
+| Winston                 | 3.x     | Logging                              |
++-------------------------+---------+--------------------------------------+
+
+================================================================================
+3. API DESIGN
+================================================================================
+
+3.1 API CONVENTIONS
+--------------------
++------------------+--------------------------------------------------+
+| Property         | Value                                            |
++------------------+--------------------------------------------------+
+| Base URL         | https://api.vibesnap.app/v1                      |
+| Protocol         | HTTPS only (TLS 1.3)                             |
+| Format           | JSON request/response                            |
+| Authentication   | Bearer token (JWT) in Authorization header       |
+| Versioning       | URI path versioning (/v1/, /v2/)                 |
+| Pagination       | Cursor-based (after_cursor, limit params)        |
+| Error format     | { code, message, details } standard envelope    |
+| Rate limiting    | X-RateLimit-Limit, X-RateLimit-Remaining headers |
++------------------+--------------------------------------------------+
+
+3.2 CORE API ENDPOINTS
+
+-- AUTHENTICATION --
++--------+---------------------------+----------------------------------+------+
+| Method | Endpoint                  | Description                      | Auth |
++--------+---------------------------+----------------------------------+------+
+| POST   | /auth/register            | Create new user account          | No   |
+| POST   | /auth/login               | Email/password login -> JWT      | No   |
+| POST   | /auth/oauth/google        | Google OAuth login/register      | No   |
+| POST   | /auth/oauth/apple         | Apple Sign In                    | No   |
+| POST   | /auth/refresh             | Refresh access token             | RTok |
+| POST   | /auth/logout              | Invalidate refresh token         | Yes  |
+| POST   | /auth/forgot-password     | Send reset email                 | No   |
+| POST   | /auth/reset-password      | Reset with token                 | No   |
+| POST   | /auth/verify-email        | Verify email with OTP code       | No   |
++--------+---------------------------+----------------------------------+------+
+
+-- USERS & PROFILES --
++--------+---------------------------+----------------------------------+------+
+| Method | Endpoint                  | Description                      | Auth |
++--------+---------------------------+----------------------------------+------+
+| GET    | /users/:username          | Get public profile               | Opt  |
+| PATCH  | /users/me                 | Update own profile               | Yes  |
+| GET    | /users/me                 | Get own profile                  | Yes  |
+| GET    | /users/:id/followers      | List followers                   | Opt  |
+| GET    | /users/:id/following      | List following                   | Opt  |
+| POST   | /users/:id/follow         | Follow a user                    | Yes  |
+| DELETE | /users/:id/follow         | Unfollow a user                  | Yes  |
+| GET    | /users/suggestions        | Suggested accounts to follow     | Yes  |
++--------+---------------------------+----------------------------------+------+
+
+-- POSTS & FEED --
++--------+---------------------------+----------------------------------+------+
+| Method | Endpoint                  | Description                      | Auth |
++--------+---------------------------+----------------------------------+------+
+| POST   | /posts                    | Create new post (image)          | Yes  |
+| GET    | /posts/:id                | Get single post                  | Opt  |
+| DELETE | /posts/:id                | Delete own post                  | Yes  |
+| GET    | /feed                     | Get home feed (paginated)        | Yes  |
+| POST   | /posts/:id/like           | Like a post                      | Yes  |
+| DELETE | /posts/:id/like           | Unlike a post                    | Yes  |
+| GET    | /posts/:id/comments       | Get post comments                | Opt  |
+| POST   | /posts/:id/comments       | Add comment                      | Yes  |
+| DELETE | /comments/:id             | Delete own comment               | Yes  |
+| POST   | /posts/:id/save           | Save/bookmark post               | Yes  |
+| DELETE | /posts/:id/save           | Unsave post                      | Yes  |
+| GET    | /users/me/saved           | Get saved posts                  | Yes  |
++--------+---------------------------+----------------------------------+------+
+
+-- REELS, STORIES & EXPLORE --
++--------+---------------------------+----------------------------------+------+
+| Method | Endpoint                  | Description                      | Auth |
++--------+---------------------------+----------------------------------+------+
+| POST   | /reels                    | Upload new reel (video)          | Yes  |
+| GET    | /reels/feed               | Get reels feed (paginated)       | Yes  |
+| GET    | /reels/:id                | Get single reel                  | Opt  |
+| DELETE | /reels/:id                | Delete own reel                  | Yes  |
+| POST   | /stories                  | Create a story                   | Yes  |
+| GET    | /stories/feed             | Get stories from following       | Yes  |
+| GET    | /stories/:userId          | Get user's active stories        | Yes  |
+| POST   | /stories/:id/view         | Mark story as viewed             | Yes  |
+| DELETE | /stories/:id              | Delete own story                 | Yes  |
+| GET    | /explore/feed             | Algorithmic explore grid         | Yes  |
+| GET    | /explore/trending         | Trending hashtags & posts        | No   |
+| GET    | /search                   | Universal search (users/hashtags)| Opt  |
+| POST   | /media/upload-url         | Request signed S3 upload URL     | Yes  |
++--------+---------------------------+----------------------------------+------+
+
+3.3 PAGINATION STRATEGY
+------------------------
+All feed and list endpoints use cursor-based pagination for stable results.
+Clients pass 'after_cursor' from the previous response. Cursor values are
+base64-encoded timestamps + IDs. Page size defaults to 20, max 50.
+
+Response envelope:
+  {
+    "data": [...],
+    "pagination": {
+      "next_cursor": "eyJpZCI6IjEyMyIsInRzIjoiMjAyNi0wNiJ9",
+      "has_more": true,
+      "count": 20
+    }
+  }
+
+================================================================================
+4. MEDIA PROCESSING PIPELINE
+================================================================================
+
+4.1 IMAGE UPLOAD PIPELINE
+---------------------------
+  Client               API Server               S3 / Lambda / CDN
+    |                       |                         |
+    |-- POST /media/url --> |                         |
+    |                       |-- Generate signed URL ->|
+    |<-- { url, key } ------|                         |
+    |                       |                         |
+    |------- PUT (direct to S3) -------------------> |
+    |                       |<-- S3 Event Notif ------|
+    |                       |-- Lambda: Resize -----> |
+    |                       |   (thumb/480p/1080p)    |
+    |-- POST /posts {key} ->|                         |
+    |<-- { post created } --|                         |
+
+4.2 IMAGE PROCESSING VARIANTS
+-------------------------------
++----------+------------+-------------+----------------------------------+
+| Variant  | Max Size   | Format      | Use Case                         |
++----------+------------+-------------+----------------------------------+
+| thumbnail| 150x150px  | WebP        | Profile grid, explore grid       |
+| small    | 480x480px  | WebP        | Feed thumbnail (low bandwidth)   |
+| medium   | 1080px w   | WebP / JPEG | Main feed display                |
+| original | 4K (capped)| JPEG / HEIC | Full-screen view                 |
+| story    | 1080x1920px| WebP        | Full-screen story display        |
++----------+------------+-------------+----------------------------------+
+
+4.3 VIDEO PROCESSING VARIANTS
+-------------------------------
++----------------+------------------+----------+----------------------------+
+| Output         | Resolution       | Bitrate  | Use Case                   |
++----------------+------------------+----------+----------------------------+
+| thumbnail      | 1 frame JPEG     | —        | Reel cover image           |
+| preview        | 480p loop WebP   | —        | Feed preview               |
+| 480p MP4       | 480x854 H.264    | 1.5 Mbps | Low bandwidth playback     |
+| 720p MP4       | 720x1280 H.264   | 3.5 Mbps | Default playback           |
+| 1080p MP4      | 1080x1920 H.265  | 6 Mbps   | High quality playback      |
++----------------+------------------+----------+----------------------------+
+
+================================================================================
+5. DATABASE ARCHITECTURE
+================================================================================
+
+5.1 DATABASE SELECTION
+------------------------
++----------------+------------------------------------------------------------+
+| Database       | Role                                                       |
++----------------+------------------------------------------------------------+
+| PostgreSQL 16  | Primary relational DB (users, posts, follows)              |
+| Redis 7        | Cache, session tokens, rate limit counters                 |
+| AWS S3 / R2    | Media files (images, videos) — binary storage              |
+| PG Full-Text   | Search index in v1.0 (Elasticsearch planned for v2.0)      |
++----------------+------------------------------------------------------------+
+
+5.2 FEED GENERATION STRATEGY
+------------------------------
+VibeSnap uses a HYBRID approach:
+  - Users with < 1,000 followers: posts pushed to follower feed tables
+    on creation (push/fan-out model)
+  - Creator accounts with > 1,000 followers: feeds assembled on-demand
+    from a materialized view (pull/fan-in) to avoid write amplification
+  - Feed data cached in Redis for 5 minutes
+
+5.3 CACHING STRATEGY
+---------------------
++------------------------+-------+---------------------------+-------------------+
+| Cache Key Pattern      | TTL   | Invalidation              | Purpose           |
++------------------------+-------+---------------------------+-------------------+
+| feed:{userId}          | 5 min | On new post from following| Home feed cache   |
+| post:{postId}          | 1 hr  | On like/comment update    | Post detail cache |
+| profile:{userId}       | 30min | On profile edit           | Profile data      |
+| stories:{userId}       | 24 hr | On story create/delete    | Stories cache     |
+| explore:trending       | 15min | Scheduled refresh         | Trending content  |
+| search:users:{query}   | 10min | On user search            | Search cache      |
+| session:{userId}       | 7 days| On logout/password change | Auth session      |
++------------------------+-------+---------------------------+-------------------+
+
+================================================================================
+6. SECURITY ARCHITECTURE
+================================================================================
+
+6.1 AUTHENTICATION FLOW
+------------------------
+  1. User submits credentials (email + password)
+  2. Server validates against DB (bcrypt compare)
+  3. Server generates:
+       - Access Token:  JWT, expires 15 minutes
+       - Refresh Token: opaque UUID, expires 30 days, stored in DB
+  4. Client stores tokens in flutter_secure_storage (Keychain/Keystore)
+  5. On access token expiry:
+       - Client sends refresh token to /auth/refresh
+       - Server validates, rotates refresh token, issues new access token
+  6. On logout: refresh token deleted from DB
+
+6.2 SECURITY MEASURES
+----------------------
+  - HTTPS/TLS 1.3 enforced on all endpoints — HTTP redirected
+  - JWT signed with RS256 (asymmetric) — public key distributed to services
+  - Refresh token rotation — each use invalidates old token
+  - Rate limiting: 100 req/min per IP (unauth), 1000 req/min (auth)
+  - SQL injection prevention via Prisma parameterized queries
+  - File upload validation: MIME type checking, virus scanning via ClamAV
+  - CORS whitelist for web endpoints; strict origin checking
+  - Content Security Policy headers on all responses
+  - Secrets managed via AWS Secrets Manager — never committed to code
+
+================================================================================
+7. PERFORMANCE ENGINEERING
+================================================================================
+
+7.1 FLUTTER PERFORMANCE TARGETS
+---------------------------------
++-------------------+------------------------------------------+
+| Metric            | Target                                   |
++-------------------+------------------------------------------+
+| Cold Start Time   | < 2.5s (Pixel 6 / iPhone 12)             |
+| Frame Rate        | Constant 60fps on all target devices     |
+| Feed Scroll       | No jank — images pre-fetched 3 posts     |
+| Memory Cap        | < 200MB RAM in steady state              |
+| APK Size          | < 25MB Android, < 30MB iOS               |
+| Battery           | < 5% per 30-min session                  |
++-------------------+------------------------------------------+
+
+7.2 FLUTTER OPTIMISATION TECHNIQUES
+-------------------------------------
+  - const constructors on all stateless/pure widgets
+  - ListView.builder / SliverList for all scrollable lists
+  - RepaintBoundary around independently animating widgets
+  - CachedNetworkImageProvider with custom CacheManager
+  - Video pre-buffering: VideoPlayerController.initialize() 2 items ahead
+  - isolate-based JSON parsing for large feed responses (compute() function)
+  - Hive local cache for offline-first feed skeleton rendering
+  - flutter_native_splash for zero-flash startup
+  - Deferred component loading for heavy features (Reels editor)
+
+7.3 BACKEND PERFORMANCE
+------------------------
+  - DB indexes on: user_id, post_id, created_at, hashtag (GIN), location (GiST)
+  - PostgreSQL EXPLAIN ANALYZE run on every query before production
+  - Redis feed cache reduces DB read load by ~85%
+  - Signed S3 direct upload bypasses API server — no bandwidth bottleneck
+  - CDN for all media assets — origin requests < 1% of total traffic
+  - Horizontal scaling via load-balanced Node.js cluster behind nginx
+  - Database connection pooling via PgBouncer — max 100 server connections
+
+================================================================================
+8. DEVOPS & INFRASTRUCTURE
+================================================================================
+
+8.1 CI/CD PIPELINE
+-------------------
+  GitHub Push -> GitHub Actions CI:
+    ├── flutter test (unit + widget tests)
+    ├── flutter analyze (linting)
+    ├── flutter build apk --release (Android)
+    ├── flutter build ipa --release (iOS)
+    ├── Backend: npm test + npm run lint
+    └── Docker build + push to ECR
+
+  On main branch merge:
+    ├── Deploy to Staging (ECS)
+    ├── Smoke tests (Playwright)
+    └── Manual approval -> Deploy to Production
+
+8.2 INFRASTRUCTURE
+-------------------
++-------------------+----------------------------------------------------------+
+| Component         | Technology                                               |
++-------------------+----------------------------------------------------------+
+| Hosting           | AWS ECS Fargate (containerised Node.js services)         |
+| Database          | AWS RDS PostgreSQL (Multi-AZ, automated backups)         |
+| Cache             | AWS ElastiCache Redis (cluster mode)                     |
+| Media Storage     | Cloudflare R2 (S3-compatible, zero egress fees)          |
+| CDN               | Cloudflare CDN (global edge, image optimisation)         |
+| DNS               | Cloudflare DNS with DDoS protection                      |
+| Secrets           | AWS Secrets Manager                                      |
+| Monitoring        | Datadog APM + infrastructure metrics                     |
+| Alerting          | PagerDuty on-call for P0 incidents                       |
+| Logs              | Datadog Log Management (structured JSON)                 |
++-------------------+----------------------------------------------------------+
+
+8.3 MONITORING & OBSERVABILITY
+--------------------------------
+  - Uptime monitoring: Ping API health endpoint every 30 seconds
+  - Error rate alerting: Page on-call if error rate > 1% over 5 minutes
+  - Latency SLO: P95 API response < 500ms, P99 < 1000ms
+  - Flutter crashes: Firebase Crashlytics — alert on crash rate > 0.1%
+  - Business metrics: DAU, posts created, stories viewed, feed loads
+  - DB: slow query log enabled (threshold: 100ms), weekly review
+
+================================================================================
+END OF DOCUMENT — TRD v1.0
+© 2026 VibeSnap Inc. All rights reserved.
+================================================================================

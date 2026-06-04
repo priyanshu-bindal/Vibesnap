@@ -1,0 +1,648 @@
+================================================================================
+VIBESNAP — UI/UX DESIGN BRIEF
+Design System, Component Library & Interaction Guidelines — v1.0
+================================================================================
+
+DESIGN PHILOSOPHY
+-----------------
+VibeSnap's design language is built on three pillars:
+  (1) Content-first: the UI disappears and the content speaks.
+  (2) Fluid motion: every transition feels physical and intentional.
+  (3) Inclusive clarity: every element is legible, accessible, and
+      intuitive for all users regardless of experience level.
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Design Principles
+2. Colour System
+3. Typography
+4. Spacing, Layout & Grid
+5. Component Library
+6. Iconography
+7. Animation & Motion System
+8. Dark / Light Mode Implementation
+9. Screen-by-Screen Design Specs
+
+================================================================================
+1. DESIGN PRINCIPLES
+================================================================================
+
++-------------------+----------------------------------------------------------+
+| Principle         | Description                                              |
++-------------------+----------------------------------------------------------+
+| Content First     | UI chrome (headers, buttons, nav) should be subtle.      |
+|                   | Content is the hero. Avoid competing visuals around media|
++-------------------+----------------------------------------------------------+
+| Intentional Motion| Every animation serves a purpose: communicate hierarchy, |
+|                   | confirm action, or guide attention. No gratuitous anim.  |
++-------------------+----------------------------------------------------------+
+| Thumb-Friendly    | All primary actions reachable with one thumb in portrait.|
+|                   | Critical CTAs in the bottom 40% of screen.               |
++-------------------+----------------------------------------------------------+
+| Instant Feedback  | Every user action acknowledges within < 100ms (haptic or |
+|                   | visual). No silent state changes.                        |
++-------------------+----------------------------------------------------------+
+| Progressive       | Show only what's needed. Advanced options revealed       |
+| Disclosure        | contextually, not upfront. Reduce cognitive load.        |
++-------------------+----------------------------------------------------------+
+| Adaptive Density  | Respect OS accessibility settings. Scale with dynamic    |
+|                   | type. Support compact (phones) and regular (iPads).      |
++-------------------+----------------------------------------------------------+
+
+================================================================================
+2. COLOUR SYSTEM
+================================================================================
+
+2.1 LIGHT MODE PALETTE
+-----------------------
++------------------+----------+----------------------------------------------+
+| Name             | Hex      | Usage                                        |
++------------------+----------+----------------------------------------------+
+| Brand Purple     | #6C63FF  | Primary CTA, links, active states            |
+| Coral Accent     | #FF6584  | Like hearts, notifications, alerts           |
+| Ink Dark         | #1A1A2E  | Primary text, headings                       |
+| Ink Mid          | #3A3A5C  | Secondary text, labels                       |
+| Muted Gray       | #888888  | Placeholder, disabled, captions              |
+| Surface Gray     | #F5F5F7  | Backgrounds, cards, input fields             |
+| White            | #FFFFFF  | Cards, elevated surfaces                     |
++------------------+----------+----------------------------------------------+
+
+2.2 DARK MODE PALETTE
+----------------------
++------------------+----------+----------------------------------------------+
+| Name             | Hex      | Usage                                        |
++------------------+----------+----------------------------------------------+
+| Brand Purple DM  | #8B83FF  | Primary CTA (brighter for dark bg contrast)  |
+| Coral Accent DM  | #FF7A96  | Like hearts, alerts (softened for dark)      |
+| Text Primary DM  | #F5F5F7  | Primary text on dark backgrounds             |
+| Text Secondary DM| #ABABC4  | Secondary text, captions on dark             |
+| Surface Dark     | #1C1C1E  | App background, bottom sheets                |
+| Card Dark        | #2C2C2E  | Cards, inputs, elevated surfaces             |
++------------------+----------+----------------------------------------------+
+
+2.3 SEMANTIC COLOURS
+---------------------
++----------------------+--------------------------------------------------------+
+| Role                 | Value & Usage                                          |
++----------------------+--------------------------------------------------------+
+| Success              | #34C759 — upload complete, follow confirmed             |
+| Warning              | #FF9500 — content flag, low battery, slow process      |
+| Error / Danger       | #FF3B30 — form errors, delete actions, failed uploads  |
+| Info                 | #007AFF — informational banners, link colour in body   |
+| Story Ring (unviewed)| Gradient: #F09433 -> #E6683C -> #DC2743 -> #CC2366 ->  |
+|                      | #BC1888 (Instagram-style gradient)                     |
+| Story Ring (viewed)  | #C7C7CC — already viewed, muted gray                   |
++----------------------+--------------------------------------------------------+
+
+2.4 FLUTTER IMPLEMENTATION NOTES
+----------------------------------
+  - ALL colours must be accessed via ThemeData.colorScheme tokens
+  - NEVER hardcode hex values in widget files
+  - Define all tokens in lib/core/constants/app_colors.dart
+  - Dark/light variants handled by theme extension or colorScheme
+  - Example token mapping:
+      colorScheme.primary        = Brand Purple (#6C63FF light, #8B83FF dark)
+      colorScheme.secondary      = Coral Accent
+      colorScheme.surface        = Surface Gray / Surface Dark
+      colorScheme.onSurface      = Ink Dark / Text Primary DM
+      colorScheme.onSurfaceVariant = Ink Mid / Text Secondary DM
+
+================================================================================
+3. TYPOGRAPHY
+================================================================================
+
+3.1 TYPE SCALE
+---------------
++----------------+-------+----------+------------+-------------------------------+
+| Role           | Size  | Weight   | Line Height| Usage                         |
++----------------+-------+----------+------------+-------------------------------+
+| Display        | 28sp  | Bold 700 | 34sp       | Profile name, onboarding      |
+| Title Large    | 22sp  | Bold 700 | 28sp       | Screen titles, section headers|
+| Title Medium   | 18sp  | Semi 600 | 24sp       | Post caption headings         |
+| Title Small    | 15sp  | Semi 600 | 20sp       | Username in feed, btn labels  |
+| Body Large     | 15sp  | Reg 400  | 22sp       | Post captions, comment text   |
+| Body Medium    | 13sp  | Reg 400  | 18sp       | Secondary info, notifications |
+| Body Small     | 12sp  | Reg 400  | 16sp       | Timestamps, counts, meta info |
+| Label          | 11sp  | Med 500  | 14sp       | Chip labels, tab bar labels   |
+| Caption        | 10sp  | Reg 400  | 13sp       | Legal text, ultra-small meta  |
++----------------+-------+----------+------------+-------------------------------+
+
+3.2 FONT FAMILIES
+------------------
++------------------+------------------------------------------------------------+
+| Platform         | Font                                                       |
++------------------+------------------------------------------------------------+
+| iOS Primary      | SF Pro Display (headings) / SF Pro Text (body)             |
+|                  | Apple system font — no import needed                       |
+| Android Primary  | Google Sans (headings) / Roboto (body)                     |
+|                  | Via Flutter fontFamily                                     |
+| Custom Fallback  | 'Inter' variable font loaded as asset for cross-platform   |
+|                  | consistency                                                |
+| Monospace        | SF Mono (iOS) / Roboto Mono (Android)                      |
+|                  | For usernames, counts, code displays                       |
+| Flutter Impl.    | GoogleFonts.inter() or asset font bundle                   |
+|                  | Defined in ThemeData.textTheme                             |
++------------------+------------------------------------------------------------+
+
+3.3 FLUTTER TEXT THEME IMPLEMENTATION
+---------------------------------------
+  Define in lib/core/theme/app_text_theme.dart:
+
+  TextTheme appTextTheme = TextTheme(
+    displayLarge  : TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 34/28),
+    titleLarge    : TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 28/22),
+    titleMedium   : TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 24/18),
+    titleSmall    : TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 20/15),
+    bodyLarge     : TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 22/15),
+    bodyMedium    : TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 18/13),
+    bodySmall     : TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 16/12),
+    labelMedium   : TextStyle(fontSize: 11, fontWeight: FontWeight.w500, height: 14/11),
+    labelSmall    : TextStyle(fontSize: 10, fontWeight: FontWeight.w400, height: 13/10),
+  );
+
+================================================================================
+4. SPACING, LAYOUT & GRID
+================================================================================
+
+4.1 SPACING SYSTEM (8-POINT GRID)
+-----------------------------------
+All spacing values are multiples of 4pt (8pt as base unit):
+
+  class AppSpacing {
+    static const double xs   =  4.0;  // Icon padding, tight internal spacing
+    static const double sm   =  8.0;  // Element internal padding (chips, tags)
+    static const double md   = 12.0;  // Default padding inside cards
+    static const double base = 16.0;  // Screen horizontal margin, list item padding
+    static const double lg   = 20.0;  // Section separator, header padding
+    static const double xl   = 24.0;  // Large component padding, sheet margins
+    static const double xxl  = 32.0;  // Between major sections
+    static const double xxxl = 48.0;  // Onboarding illustration spacing
+  }
+
+4.2 SCREEN LAYOUT GRID
+-----------------------
++----------------------+------------------------------------------------------+
+| Property             | Value                                                |
++----------------------+------------------------------------------------------+
+| Columns (phone)      | 4                                                    |
+| Columns (iPad)       | 8                                                    |
+| Gutter               | 16dp between columns                                 |
+| Margin               | 16dp horizontal screen edges                         |
+| Post Feed Width      | Full width (edge-to-edge on phones)                  |
+| Explore Grid         | 3 columns: (screenWidth - 4dp) / 3, 2dp gap          |
+| Profile Grid         | 3 columns: screenWidth / 3, 1dp gap                  |
+| Story Ring Size      | 64dp diameter (feed), 32dp (mini)                    |
+| Bottom Nav Height    | 56dp + safe area inset                               |
+| App Bar Height       | 56dp + status bar height                             |
+| Sheet Peek Height    | 40% of screen height (default)                       |
++----------------------+------------------------------------------------------+
+
+================================================================================
+5. COMPONENT LIBRARY
+================================================================================
+
+5.1 BUTTONS
+-----------
+
+PRIMARY BUTTON
+  Height     : 48dp
+  Radius     : 12dp
+  Width      : Full-width OR fixed 200dp
+  Font       : Title Small Bold (15sp, w600)
+  Background : Brand Purple fill
+  Text Color : White
+  Loading    : CircularProgressIndicator replaces text (white, 20dp)
+  Usage      : Main CTAs (Follow, Post, Sign Up)
+
+SECONDARY BUTTON
+  Height     : 44dp
+  Radius     : 12dp
+  Border     : 1.5dp Brand Purple outline
+  Background : Transparent
+  Font       : Title Small (15sp, w600)
+  Usage      : Secondary actions (Edit, Share, Cancel)
+
+GHOST BUTTON
+  Height     : 40dp
+  Padding    : 8dp vertical / 16dp horizontal
+  Background : None
+  Font       : Body Large (15sp, w400)
+  Usage      : Inline actions (See More, Skip, Retry)
+
+ICON BUTTON
+  Touch target: 44x44dp
+  Icon size   : 24dp
+  Ripple      : Circular, 20dp radius
+  States      : Active (filled icon + semantic colour) / Inactive (outline)
+  Usage       : Action bar (like, comment, share, bookmark)
+
+FLOATING ACTION BUTTON (Create)
+  Size        : 56dp circle
+  Background  : Brand gradient (#6C63FF -> #8B83FF)
+  Elevation   : 6
+  Icon        : '+' at 28dp, white
+  Animation   : Bounces on first app launch (Lottie)
+
+5.2 INPUT FIELDS
+-----------------
+
+TEXT FIELD (DEFAULT)
+  Height       : 52dp
+  Radius       : 12dp
+  Border       : 1dp #E0E0E0 default, 2dp Brand Purple on focus
+  Padding      : 16dp horizontal
+  Font         : Body Large (15sp)
+  Error state  : Red border (#FF3B30) + error text 12sp below field
+
+SEARCH BAR
+  Height       : 44dp
+  Radius       : 22dp (full pill shape)
+  Background   : Surface Gray (#F5F5F7)
+  Icon         : Search icon left-aligned, 20dp
+  Animation    : Expands on tap, clear (X) button appears on input
+  Cancel button: Slides in from right on focus
+
+CAPTION TEXT AREA
+  Min height   : 120dp
+  Behaviour    : Auto-expands with content
+  Max chars    : 2200 (counter shown from 1900+)
+  Feature      : Hashtag autocomplete strip appears below keyboard
+
+OTP FIELD
+  Layout       : 6 individual 48dp cells in a row
+  Border       : Animated to Brand Purple on focus
+  Behaviour    : Auto-advance cursor on character entry
+
+5.3 CARDS & CONTAINERS
+------------------------
+
+POST CARD
+  Width        : Full-width (edge-to-edge)
+  Radius       : 0 (edge-to-edge design)
+  Background   : White (light) / Surface Dark (dark)
+  Structure    :
+    - Header: avatar 36dp + username Bold 14sp + location 12sp + '...' menu
+    - Media: full-width, aspect ratio preserved, max height 600dp
+    - Action bar: Like | Comment | Share (left) + Save (right), height 48dp
+    - Like count: Bold 13sp
+    - Caption: username Bold inline + caption text 13sp, 2-line truncation
+    - Timestamp: 12sp, time-ago format, muted gray
+
+REEL CARD
+  Layout       : Full-screen 9:16 (edge-to-edge)
+  Overlay      : Gradient bottom 30% (transparent -> #000 60% opacity)
+  Creator info : Bottom-left, above safe area
+  Action bar   : Right side, vertical layout
+
+PROFILE CARD (SUGGESTION)
+  Height       : 140dp
+  Radius       : 16dp
+  Shadow       : Elevation 2
+  Layout       : Avatar top-centre 56dp, name Bold 15sp, bio 2 lines, Follow btn
+
+BOTTOM SHEET
+  Top corners  : 20dp radius
+  Drag handle  : 4dp x 40dp pill, #E0E0E0 colour, centred top
+  Snap points  : 40% / 70% / 100% screen height
+
+STORY RING
+  Outer circle : 64dp
+  Stroke width : 4dp
+  Unviewed     : Brand gradient rotating animation
+  Viewed       : #C7C7CC solid stroke
+  Avatar inside: 52dp circle (inset 4dp from ring)
+
+5.4 SHIMMER LOADING SKELETONS
+-------------------------------
+  Post Card Skeleton:
+    - 36dp circle (avatar) + two lines (username, location)
+    - Full-width rectangle at 16:9 ratio (media placeholder)
+    - Three short lines (action bar + caption)
+
+  Profile Skeleton:
+    - 86dp circle (avatar)
+    - Three columns of count boxes (stats row)
+    - Grid of 9 equal rectangles (post grid, 3x3)
+
+  Shimmer animation: diagonal sweep, #E0E0E0 -> #F5F5F5 -> #E0E0E0, 1.2s loop
+
+================================================================================
+6. ICONOGRAPHY
+================================================================================
+
+6.1 ICON SYSTEM
+----------------
++-------------------+----------------------------------------------------------+
+| Property          | Value                                                    |
++-------------------+----------------------------------------------------------+
+| Library           | Custom set based on Lucide Icons (open source)           |
+| Sizes             | 16dp (inline), 20dp (compact), 24dp (standard),         |
+|                   | 28dp (prominent), 32dp (large emphasis)                  |
+| Stroke Width      | 1.8dp (regular), 2dp (emphasized)                        |
+| Active State      | Filled variant (e.g. heart outline -> filled on like)    |
+| Colour            | Inherits parent text colour; active = semantic colour    |
+| Format            | SVG assets via flutter_svg; also Icon font for perf.     |
++-------------------+----------------------------------------------------------+
+
+6.2 NAVIGATION & FEATURE ICONS
+--------------------------------
++------------------+------------------------------------------------------------+
+| Icon             | States                                                     |
++------------------+------------------------------------------------------------+
+| Home             | House outline (inactive) / filled (active)                 |
+| Explore          | Compass outline / filled (active)                          |
+| Create           | Plus circle — always filled, brand gradient, larger size   |
+| Reels            | Clapperboard play outline / filled (active)                |
+| Profile          | Person circle outline / filled (active)                    |
+| Notifications    | Bell outline / filled + red dot badge (unread)             |
+| Settings         | Gear / sliders outline                                     |
+| Like (heart)     | Heart outline -> filled coral (#FF6584) on like            |
+| Save (bookmark)  | Bookmark outline -> filled brand (#6C63FF) on save         |
+| Comment          | Chat bubble outline                                        |
+| Share            | Curved arrow / paper plane outline                         |
+| Close / Back     | X circle / chevron-left                                    |
++------------------+------------------------------------------------------------+
+
+================================================================================
+7. ANIMATION & MOTION SYSTEM
+================================================================================
+
+7.1 ANIMATION PRINCIPLES
+--------------------------
+  - Every animation uses Flutter AnimationController or Lottie JSON
+  - NEVER use hardcoded Future.delayed for animations
+  - Easing: Curves.easeOutCubic for ENTER, Curves.easeInCubic for EXIT
+  - Duration sweet spots:
+      Micro-interactions    : 150-200ms
+      Screen transitions    : 280-350ms
+      Loading states        : 400-500ms
+  - Use SpringSimulation for interactive drag/snap (physical feel)
+  - Always check MediaQuery.disableAnimations — provide no-motion fallback
+  - reduceMotion = true -> instant state change, no interpolation
+
+7.2 MICRO-INTERACTION ANIMATIONS
+----------------------------------
++------------------------+-------+-------------------+--------------------------+
+| Animation              | Dur   | Easing            | Description              |
++------------------------+-------+-------------------+--------------------------+
+| Heart Like (dbl-tap)   | 800ms | Spring then settle| Heart grows from tap     |
+|                        |       |                   | point scale 0->1.4->1.2, |
+|                        |       |                   | particle burst, then fade|
+|                        |       |                   | Uses Lottie JSON         |
++------------------------+-------+-------------------+--------------------------+
+| Like Button Toggle     | 300ms | Ease out cubic    | Icon outline->filled,    |
+|                        |       |                   | coral fade in,           |
+|                        |       |                   | scale pulse 1->1.3->1    |
++------------------------+-------+-------------------+--------------------------+
+| Story Ring (unviewed)  | Loop  | Linear            | Gradient rotates 360°    |
+|                        |       |                   | every 4 seconds          |
++------------------------+-------+-------------------+--------------------------+
+| Follow -> Following    | 400ms | Ease out          | Button text fades,       |
+|                        |       |                   | background transitions   |
+|                        |       |                   | fill -> outlined         |
++------------------------+-------+-------------------+--------------------------+
+| Bookmark Save          | 400ms | Spring            | Icon outline->filled,    |
+|                        |       |                   | subtle scale bounce,     |
+|                        |       |                   | brand colour appears     |
++------------------------+-------+-------------------+--------------------------+
+| Pull to Refresh        | 400ms | Spring snap-back  | Custom Lottie brand      |
+|                        |       |                   | spinner, spring release  |
++------------------------+-------+-------------------+--------------------------+
+| Story Advance (tap)    | 250ms | Ease out cubic    | Current scales+fades,    |
+|                        |       |                   | next slides from right   |
++------------------------+-------+-------------------+--------------------------+
+| Tab Indicator Slide    | 200ms | Ease out quart    | Brand dot slides between |
+|                        |       |                   | tab positions smoothly   |
++------------------------+-------+-------------------+--------------------------+
+
+7.3 SCREEN TRANSITION ANIMATIONS
+----------------------------------
++------------------------+-------+-------------------+--------------------------+
+| Transition             | Dur   | Easing            | Description              |
++------------------------+-------+-------------------+--------------------------+
+| Push (default)         | 280ms | Ease in-out       | Slide from right         |
+|                        |       |                   | (iOS-style native feel)  |
++------------------------+-------+-------------------+--------------------------+
+| Profile -> Post Detail | 300ms | Custom spring     | Post image expands from  |
+|                        |       |                   | grid (Hero animation)    |
++------------------------+-------+-------------------+--------------------------+
+| Bottom Sheet Open      | 320ms | Ease out cubic    | Sheet slides up, scrim   |
+|                        |       |                   | fades to 0.6 opacity     |
++------------------------+-------+-------------------+--------------------------+
+| Bottom Sheet Close     | 240ms | Ease in cubic     | Sheet slides down, scrim |
+|                        |       |                   | fades out                |
++------------------------+-------+-------------------+--------------------------+
+| Stories Open           | 350ms | Ease out quart    | Avatar expands to full   |
+|                        |       |                   | screen (Hero animation)  |
++------------------------+-------+-------------------+--------------------------+
+| Reels Scroll           | Physics| Spring           | Custom snap physics,     |
+|                        |       |                   | natural deceleration     |
++------------------------+-------+-------------------+--------------------------+
+| Explore Grid Pop       | 300ms | Ease out cubic    | Post scales from grid,   |
+|                        |       |                   | backdrop dims (Hero)     |
++------------------------+-------+-------------------+--------------------------+
+
+7.4 LOADING STATES
+-------------------
++------------------------+-----------------------------------------------------+
+| Loading State          | Implementation                                      |
++------------------------+-----------------------------------------------------+
+| Feed Skeleton          | Shimmer animation over grey placeholder matching    |
+|                        | exact PostCard layout shape. Shown for first 3      |
+|                        | items. Replaced with real content on data ready.    |
++------------------------+-----------------------------------------------------+
+| Image Progressive Load | Blur-up: low-res blurred 50x50px placeholder ->     |
+|                        | full resolution via AnimatedSwitcher fade-in.       |
+|                        | Low-res loaded first from CDN, full-res fades in.   |
++------------------------+-----------------------------------------------------+
+| Video Buffering        | Brand colour circular progress indicator overlay    |
+|                        | on video centre. Only shown when video stalls after |
+|                        | first frame has loaded.                             |
++------------------------+-----------------------------------------------------+
+| Profile Load           | Circular shimmer for avatar, rectangular shimmer    |
+|                        | for name/bio/stats. No empty profile then reflow.  |
++------------------------+-----------------------------------------------------+
+| Upload Progress        | Animated linear progress bar at post preview top   |
+|                        | edge + percentage label. Green check on complete.  |
++------------------------+-----------------------------------------------------+
+
+================================================================================
+8. DARK / LIGHT MODE IMPLEMENTATION
+================================================================================
+
+8.1 THEME TOGGLE STRATEGY
+---------------------------
++--------------------+---------------------------------------------------------+
+| Aspect             | Implementation                                          |
++--------------------+---------------------------------------------------------+
+| Auto Detection     | MediaQuery.platformBrightness on first launch           |
+| Manual Override    | Settings -> Appearance -> Light / Dark / System         |
+| Persistence        | Stored in SharedPreferences, applied before first frame |
+| Transition         | AnimatedTheme widget — 400ms cross-fade on switch       |
+| Widget Tokens      | ALL colours from ThemeData.colorScheme — no hardcoded   |
++--------------------+---------------------------------------------------------+
+
+8.2 DARK MODE SPECIFIC RULES
+------------------------------
+  - Images: NEVER add dark overlay — content is always true-colour
+  - Dividers: 0.5dp, 8% white opacity (not grey lines)
+  - Shadows: Replace with subtle top border highlight
+               border-top: 1px rgba(255,255,255,0.08)
+  - Brand Purple: Lightened from #6C63FF to #8B83FF in dark mode
+                  for accessibility contrast ratio compliance
+  - Story ring gradients: Same gradient in both modes (inherently accessible)
+  - OLED optimisation: True #000000 or #0D0D0D for backgrounds (not #1C1C1E)
+
+8.3 FLUTTER THEMING IMPLEMENTATION
+------------------------------------
+  // In lib/core/theme/app_theme.dart
+
+  ThemeData lightTheme = ThemeData(
+    brightness: Brightness.light,
+    colorScheme: ColorScheme.light(
+      primary: Color(0xFF6C63FF),         // Brand Purple
+      secondary: Color(0xFFFF6584),       // Coral Accent
+      surface: Color(0xFFF5F5F7),         // Surface Gray
+      onSurface: Color(0xFF1A1A2E),       // Ink Dark
+      onSurfaceVariant: Color(0xFF3A3A5C),// Ink Mid
+    ),
+    textTheme: appTextTheme,
+    // ... other tokens
+  );
+
+  ThemeData darkTheme = ThemeData(
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.dark(
+      primary: Color(0xFF8B83FF),         // Brand Purple DM
+      secondary: Color(0xFFFF7A96),       // Coral DM
+      surface: Color(0xFF1C1C1E),         // Surface Dark
+      onSurface: Color(0xFFF5F5F7),       // Text Primary DM
+      onSurfaceVariant: Color(0xFFABABC4),// Text Secondary DM
+    ),
+    textTheme: appTextTheme,
+  );
+
+================================================================================
+9. SCREEN-BY-SCREEN DESIGN SPECS
+================================================================================
+
+9.1 HOME FEED SCREEN
+---------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| App Bar          | VibeSnap logo left, notification bell right.               |
+|                  | Transparent bg, fades to surface colour on scroll down.    |
+| Stories Bar      | Height 96dp. Horizontal scroll. Story rings 64dp.          |
+|                  | 'Your Story' shows + icon with dashed ring.                |
+|                  | Fade gradient at right edge.                               |
+| Post Card Header | Avatar 36dp, username Bold 14sp, location 12sp gray,        |
+|                  | '...' menu icon right. Vertical padding 12dp.              |
+| Post Media       | Full-width, aspect ratio preserved (1:1 / 4:5 / 16:9).    |
+|                  | Max height 600dp. Tap for full-screen view.                |
+| Action Bar       | Like / Comment / Share left-aligned.                       |
+|                  | Save right-aligned. Height 48dp total.                     |
+| Like Count       | Bold 13sp. Truncated: 12,345 -> '12.3K', 1M+ -> '1.2M'    |
+| Caption          | Username Bold 13sp inline + caption 13sp Regular.         |
+|                  | Truncated to 2 lines. 'more' link expands full caption.    |
+| Timestamp        | 12sp muted gray, time-ago ('2 hours ago'). Below caption.  |
++------------------+------------------------------------------------------------+
+
+9.2 REELS FEED SCREEN
+----------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| Layout           | Full-screen vertical, edge-to-edge.                        |
+|                  | Status bar transparent. PageView with snap physics.        |
+| Right Action Bar | Vertical stack, bottom-right, above safe area:             |
+|                  | - Avatar 44dp with '+' follow overlay ring                 |
+|                  | - Heart icon + like count (Bold 12sp)                      |
+|                  | - Comment bubble + count                                   |
+|                  | - Share arrow                                              |
+|                  | - Rotating audio disc 32dp                                 |
+|                  | Each icon button: 48dp touch target                        |
+| Creator Info     | Bottom-left, above safe area + 8dp.                        |
+|                  | Username Bold 14sp white, caption 13sp 2-line max.         |
+|                  | Audio name with animated music note icon.                  |
+| Progress Bar     | 2dp bar at top of screen. Brand colour fill.               |
+|                  | Shows position in reel (not visible on first frame).       |
+| Audio Disc       | 32dp circle, rotating when playing.                        |
+|                  | Brand gradient border (#6C63FF -> #8B83FF).                |
+|                  | Pauses rotation when video is paused.                      |
++------------------+------------------------------------------------------------+
+
+9.3 PROFILE SCREEN
+-------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| Avatar           | 86dp circle with story ring if active stories exist.       |
+| Display Name     | Bold 22sp, centred, 4dp below avatar.                      |
+| Username         | 15sp muted gray, centred, 2dp below display name.          |
+| Bio              | 13sp Regular, centred, max 2 lines (expand on tap).        |
+|                  | Line height 18sp. 8dp below username.                      |
+| Stats Row        | 3 equal columns: Posts | Followers | Following.            |
+|                  | Count: Bold 18sp. Label: 13sp muted gray below.            |
+|                  | Tappable: Followers and Following navigate to lists.       |
+| Action Row       | If own profile: 'Edit Profile' secondary button full-width  |
+|                  | If other profile: 'Follow' primary + 'Message' secondary   |
+|                  | (Message hidden in v1.0 — DM excluded)                     |
+| Highlights Row   | Horizontal scroll. 64dp circles. Label 11sp below.         |
+|                  | Max 5 visible without scrolling. '+' to create new.        |
+| Post Grid        | 3 columns, no gap (seamless). Square 1:1 cells.             |
+|                  | Video cells: play icon overlay (white, 20dp).              |
+| Tabs             | Posts | Reels — 2 tabs. Underline indicator. Swipe to switch. |
++------------------+------------------------------------------------------------+
+
+9.4 EXPLORE SCREEN
+-------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| Search Bar       | Full-width, height 44dp, radius 22dp, at top.              |
+|                  | Magnifier icon 20dp left. Placeholder: 'Search'.           |
+| Category Tabs    | Horizontal scroll: All / Photos / Reels / etc.             |
+|                  | 36dp height chips, selected = brand fill.                  |
+| Content Grid     | 3-column base. Featured posts take 2x2 cells.             |
+|                  | 2dp gap between cells. Edge-to-edge.                       |
+| Featured Cell    | 2x2 grid size, Brand Purple overlay strip at bottom        |
+|                  | with 'Featured' label.                                     |
++------------------+------------------------------------------------------------+
+
+9.5 CREATE FLOW SCREENS
+------------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| Media Selection  | Gallery grid: 3 columns, 2dp gap, 1:1 aspect cells.       |
+|                  | Selected: numbered check badge (Brand Purple filled circle)|
+|                  | Camera shortcut: first cell, dark bg + camera icon.        |
+| Filter Screen    | Full-width image preview (top 60% of screen).              |
+|                  | Filter strip: horizontal scroll, 72dp preview thumbnails.  |
+|                  | Selected filter: Brand Purple label. Intensity: slider.    |
+| Caption Screen   | Text area full-width, 16dp padding.                        |
+|                  | Tag People | Add Location | Advanced Settings rows below.   |
+|                  | Character count bottom-right. Share button top-right.      |
++------------------+------------------------------------------------------------+
+
+9.6 STORY VIEWER SCREEN
+------------------------
++------------------+------------------------------------------------------------+
+| Element          | Spec                                                       |
++------------------+------------------------------------------------------------+
+| Progress Bars    | 3dp height, full-width minus 8dp per side, 4dp gap.       |
+|                  | Brand colour fill. White track. Smooth fill animation.     |
+| User Info        | Top-left. Avatar 32dp + username Bold 13sp white.          |
+|                  | 'Xh ago' timestamp 11sp. Close button (X) top-right.      |
+| Gradient         | Top 20%: black 0 -> 40% opacity (for progress bar/info).   |
+|                  | Bottom 20%: black 0 -> 30% opacity (for reply bar).        |
+| Reply Bar        | 44dp height, bottom above safe area.                       |
+|                  | Placeholder: 'Send message' 13sp gray.                     |
++------------------+------------------------------------------------------------+
+
+================================================================================
+END OF DOCUMENT — UI/UX Design Brief v1.0
+© 2026 VibeSnap Inc. All rights reserved.
+================================================================================

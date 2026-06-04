@@ -1,0 +1,432 @@
+================================================================================
+VIBESNAP — PRODUCT REQUIREMENTS DOCUMENT (PRD)
+Version 1.0 | June 2026 | Flutter Cross-Platform
+CONFIDENTIAL
+================================================================================
+
+DOCUMENT METADATA
+-----------------
+Product Name    : VibeSnap
+Version         : 1.0 (MVP)
+Platform        : Flutter (iOS & Android cross-platform)
+Document Type   : Product Requirements Document
+Author          : Product Team
+Date            : June 2026
+Status          : Approved for Development
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1.  Executive Summary
+2.  Product Scope
+3.  User Personas
+4.  Functional Requirements
+5.  Non-Functional Requirements
+6.  Content & Media Policy
+7.  Key User Stories
+8.  Risks & Mitigations
+9.  Dependencies & Assumptions
+10. Appendix
+
+================================================================================
+1. EXECUTIVE SUMMARY
+================================================================================
+
+VibeSnap is a modern, cross-platform social media application built with
+Flutter, designed to deliver a premium visual content-sharing experience.
+Inspired by Instagram's core engagement loops, VibeSnap focuses on content
+discovery, community engagement, and creator empowerment through a beautifully
+crafted, performant interface.
+
+1.1 VISION STATEMENT
+--------------------
+To become the go-to visual storytelling platform where creators and communities
+connect through authentic, ephemeral, and lasting visual content — all delivered
+through a buttery-smooth, delightful user experience.
+
+1.2 MISSION
+-----------
+Provide a premium, accessible social media experience that prioritises content
+quality, user privacy, fast performance, and meaningful social connections —
+available on both iOS and Android via a single Flutter codebase.
+
+1.3 PROBLEM STATEMENT
+---------------------
+Existing social platforms suffer from information overload, slow load times,
+inconsistent cross-platform experiences, and intrusive advertising. VibeSnap
+addresses these pain points with:
+
+  - Clean, distraction-free UI focused on visual content
+  - Near-instant media loading with intelligent caching
+  - Consistent experience across iOS and Android
+  - No advertising in v1.0 — pure user experience focus
+  - Thoughtful feature scope — no feature bloat
+
+1.4 SUCCESS METRICS
+-------------------
++------------------------------+------------------+------------------+
+| Metric                       | Target (30 days) | Target (90 days) |
++------------------------------+------------------+------------------+
+| Daily Active Users (DAU)     | 5,000+           | 25,000+          |
+| Average Session Duration     | 8+ minutes       | 12+ minutes      |
+| Feed Scroll Depth            | 60+ posts/sess   | 80+ posts/sess   |
+| Story View Rate              | 40%              | 55%              |
+| User Retention (Day 7)       | 35%              | 45%              |
+| Content Upload Rate          | 500 posts/day    | 3,000 posts/day  |
+| App Store Rating             | 4.5+             | 4.7+             |
++------------------------------+------------------+------------------+
+
+================================================================================
+2. PRODUCT SCOPE
+================================================================================
+
+2.1 IN SCOPE (v1.0)
+-------------------
+  - User authentication: registration, login, password reset via email/social OAuth
+  - User profiles: avatar, bio, follower/following counts, post grid
+  - Image Posts: upload, caption, hashtags, location tagging
+  - Short-form Video Reels: up to 60 seconds, looping playback
+  - 24-Hour Stories: photo & video stories with viewer tracking
+  - Likes & Comments: on posts and reels
+  - Save / Bookmark: personal saved collections
+  - Follow System: follow/unfollow, follower/following lists
+  - Explore / Discovery Feed: algorithm-driven content discovery
+  - Hashtag pages and trending topics
+  - Push Notifications: likes, comments, follows, story views
+  - Dark Mode / Light Mode: system-aware with manual override
+  - Search: users, hashtags, locations
+
+2.2 OUT OF SCOPE (v1.0)
+-----------------------
+INTENTIONALLY EXCLUDED — planned for future versions:
+
+  - Direct Messaging (DM) / Chat              → planned for v2.0
+  - Live Streaming                            → planned for v2.0
+  - Shops / E-commerce                        → planned for v3.0
+  - Audio-only content                        → not in roadmap
+  - Desktop web application                   → mobile first
+  - Advertising platform                      → revenue model TBD post-launch
+
+================================================================================
+3. USER PERSONAS
+================================================================================
+
+3.1 PRIMARY PERSONAS
+--------------------
+
+PERSONA 1 — THE CONTENT CREATOR ("Maya, 24")
++------------------+-----------------------------------------------------------+
+| Background       | Lifestyle & travel photographer, freelancer, 24 years old |
+| Goals            | Build an audience, showcase photography, grow brand        |
+| Pain Points      | Slow upload speeds, poor image quality compression         |
+| Device           | iPhone 15 Pro (primary), occasional Android                |
+| Usage Frequency  | Posts 1-2x daily, scrolls 3-4x daily, heavy Stories user  |
+| Key Needs        | Fast upload, quality preservation, analytics, hashtags     |
++------------------+-----------------------------------------------------------+
+
+PERSONA 2 — THE CASUAL CONSUMER ("Ravi, 31")
++------------------+-----------------------------------------------------------+
+| Background       | Software engineer, uses social media for entertainment     |
+| Goals            | Discover content, follow friends, watch Reels on commute  |
+| Pain Points      | Cluttered feeds, ads interrupting scroll, slow buffering   |
+| Device           | Android (mid-range), Samsung Galaxy A54                    |
+| Usage Frequency  | Checks app 5-6x daily, mostly consuming not creating       |
+| Key Needs        | Fast feed, smooth video, clean UI, dark mode               |
++------------------+-----------------------------------------------------------+
+
+PERSONA 3 — THE SOCIAL CONNECTOR ("Priya, 19")
++------------------+-----------------------------------------------------------+
+| Background       | College student, shares daily life with peers              |
+| Goals            | Share Stories, interact with friends, discover trends      |
+| Pain Points      | Stories expiring, complicated privacy settings             |
+| Device           | iPhone SE                                                  |
+| Usage Frequency  | Posts Stories daily, checks feed 8-10x per day             |
+| Key Needs        | Easy story creation, clear notifications, fun interactions |
++------------------+-----------------------------------------------------------+
+
+================================================================================
+4. FUNCTIONAL REQUIREMENTS
+================================================================================
+
+4.1 FEATURE PRIORITY MATRIX
+----------------------------
+Priority levels:
+  P0 = Critical path, must ship in v1.0
+  P1 = High importance, should ship in v1.0
+  P2 = Nice to have, may slip to v1.1
+
++------------------------+------------------------------------------+-----+--------+
+| Feature                | Description                              | Pri | Phase  |
++------------------------+------------------------------------------+-----+--------+
+| User Authentication    | Email/password + Google/Apple OAuth,     | P0  | Ph 1   |
+|                        | registration, password reset, email      |     |        |
+|                        | verification                             |     |        |
++------------------------+------------------------------------------+-----+--------+
+| User Profiles          | Profile photo, display name, username,   | P0  | Ph 1   |
+|                        | bio (150 chars), website, post/follower/ |     |        |
+|                        | following counts, post grid view         |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Image Posts            | Upload from gallery/camera, caption      | P0  | Ph 1   |
+|                        | (2200 chars), hashtags, location tag,    |     |        |
+|                        | aspect ratio cropping, filters           |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Home Feed              | Chronological + algorithmic mixed feed,  | P0  | Ph 1   |
+|                        | infinite scroll, pull-to-refresh,        |     |        |
+|                        | like/comment inline                      |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Video Reels            | Up to 60s vertical videos, auto-play,   | P0  | Ph 1   |
+|                        | mute toggle, looping, caption + hashtags |     |        |
++------------------------+------------------------------------------+-----+--------+
+| 24-Hr Stories          | Photo/video stories, viewer count/list,  | P0  | Ph 1   |
+|                        | story ring indicator, auto-advance,      |     |        |
+|                        | story reactions                          |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Like System            | Double-tap to like, like button, like    | P0  | Ph 1   |
+|                        | count, like animations                   |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Comments               | Add/delete comments, nested replies      | P0  | Ph 1   |
+|                        | (1 level), comment count, @mention       |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Save / Bookmarks       | Save any post/reel to personal saved     | P1  | Ph 1   |
+|                        | list, saved posts view in profile        |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Follow System          | Follow/unfollow users, follower/         | P0  | Ph 1   |
+|                        | following lists, suggested users         |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Explore / Discover     | Algorithm-driven grid of trending        | P1  | Ph 1   |
+|                        | posts/reels, search by hashtag/user/     |     |        |
+|                        | location                                 |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Search                 | Universal search: users, hashtags,       | P1  | Ph 1   |
+|                        | locations, auto-suggestions              |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Push Notifications     | Like, comment, follow, story view        | P1  | Ph 2   |
+|                        | notifications, in-app notification       |     |        |
+|                        | centre                                   |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Dark/Light Mode        | System-adaptive theming, manual toggle   | P1  | Ph 1   |
+|                        | in settings, smooth theme transitions    |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Story Highlights       | Permanent story highlights on profile,   | P2  | Ph 2   |
+|                        | custom cover image per highlight         |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Post Sharing           | Share post via system share sheet, copy  | P2  | Ph 2   |
+|                        | link, share to own story                 |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Account Settings       | Edit profile, change password,           | P1  | Ph 1   |
+|                        | notification preferences, privacy        |     |        |
+|                        | settings, account deletion               |     |        |
++------------------------+------------------------------------------+-----+--------+
+| Onboarding             | Interest selection, suggested follows,   | P1  | Ph 1   |
+|                        | profile setup wizard for new users       |     |        |
++------------------------+------------------------------------------+-----+--------+
+
+================================================================================
+5. NON-FUNCTIONAL REQUIREMENTS
+================================================================================
+
+5.1 PERFORMANCE REQUIREMENTS
+------------------------------
++-------------------------------+----------------------------------------------+
+| Metric                        | Requirement                                  |
++-------------------------------+----------------------------------------------+
+| App Launch (cold start)       | < 2.5 seconds on mid-range devices           |
+| Feed First Paint              | < 1.5 seconds on LTE connection              |
+| Image Load Time               | < 800ms for thumbnail, progressive full-res  |
+| Video Start Time              | < 1.5 seconds to first frame on LTE          |
+| Scroll Frame Rate             | Consistent 60fps on iOS 14+ / Android 8+     |
+| Story Transition              | < 300ms transition between stories           |
+| Upload Speed (image)          | < 3s for 10MB file on LTE                    |
+| Upload Speed (video)          | < 15s for 100MB file on LTE                  |
+| API Response Time             | < 500ms for 95th percentile feed requests    |
+| Memory Usage                  | < 200MB RAM during active use                |
+| Battery Usage                 | < 5% battery per 30-minute session           |
++-------------------------------+----------------------------------------------+
+
+5.2 SCALABILITY REQUIREMENTS
+------------------------------
+  - System must support 1M+ registered users within 12 months
+  - Feed API must handle 10,000 concurrent requests per second
+  - Media storage must scale to 10TB+ with CDN delivery globally
+  - Database queries must remain < 100ms at 1M user scale
+
+5.3 SECURITY REQUIREMENTS
+---------------------------
+  - All API traffic over HTTPS/TLS 1.3
+  - JWT-based authentication with refresh token rotation
+  - Passwords hashed with bcrypt (12+ rounds)
+  - Media uploads virus-scanned before storage
+  - Rate limiting on all public API endpoints
+  - OWASP Top 10 vulnerabilities addressed at launch
+  - GDPR and data privacy compliance for EU users
+
+5.4 ACCESSIBILITY REQUIREMENTS
+--------------------------------
+  - WCAG 2.1 AA compliance
+  - VoiceOver (iOS) and TalkBack (Android) support
+  - Minimum 4.5:1 contrast ratio for all text
+  - All interactive elements minimum 44x44pt touch target
+  - Alt text support for uploaded images
+
+5.5 PLATFORM SUPPORT
+---------------------
++----------+----------------+---------------+------------------------+
+| Platform | Min Version    | Target        | Notes                  |
++----------+----------------+---------------+------------------------+
+| iOS      | iOS 14.0       | iOS 17+       | iPhone 8 and above     |
+| Android  | Android 8.0    | Android 13+   | All manufacturers      |
+|          | (API 26)       |               |                        |
+| Flutter  | Flutter 3.16+  | Latest stable | Dart 3.2+              |
+| Tablet   | iPad iOS 14+   | iPad Pro opt. | Responsive layout req. |
++----------+----------------+---------------+------------------------+
+
+================================================================================
+6. CONTENT & MEDIA POLICY
+================================================================================
+
+6.1 SUPPORTED MEDIA FORMATS
+-----------------------------
++----------------------+-------------------------------------------------------+
+| Type                 | Spec                                                  |
++----------------------+-------------------------------------------------------+
+| Images               | JPEG, PNG, HEIC — max 10MB, min 320x320px, max 4K    |
+| Videos (Reels)       | MP4 (H.264/H.265), MOV — max 100MB, max 60 seconds,  |
+|                      | 9:16 aspect ratio recommended                         |
+| Stories (Photo)      | JPEG, PNG, HEIC — max 5MB, 9:16 full screen           |
+| Stories (Video)      | MP4, MOV — max 50MB, max 15 seconds per segment       |
+| Profile Photo        | JPEG, PNG — max 5MB, circle display, min 150x150px    |
+| Audio (Reels)        | AAC, MP3 embedded in video                            |
++----------------------+-------------------------------------------------------+
+
+6.2 CONTENT MODERATION (v1.0)
+-------------------------------
+  - Automated hash-based CSAM detection (PhotoDNA or equivalent)
+  - User-initiated report flow for inappropriate content
+  - Manual review queue for reported content
+  - Basic profanity filter for comments (configurable)
+  - NSFW content blocked via image classification ML model
+
+================================================================================
+7. KEY USER STORIES
+================================================================================
+
+7.1 AUTHENTICATION
+------------------
+  1. As a new user, I want to create an account with email and password
+     so I can access VibeSnap.
+  2. As a user, I want to sign in with Google or Apple so I don't need
+     to remember a separate password.
+  3. As a user, I want to reset my password via email so I can recover
+     my account if I forget it.
+
+7.2 CONTENT CREATION
+---------------------
+  1. As a creator, I want to upload a photo with a caption and hashtags
+     so my content can be discovered.
+  2. As a creator, I want to record and upload a short video reel so I
+     can share dynamic content.
+  3. As a creator, I want to add a Story that disappears after 24 hours
+     so I can share casual daily moments.
+  4. As a creator, I want to apply filters to my photos before posting
+     so they look polished.
+
+7.3 CONTENT CONSUMPTION
+------------------------
+  1. As a consumer, I want to see a feed of posts from accounts I follow,
+     refreshed automatically.
+  2. As a consumer, I want to watch Reels in a TikTok-style full-screen
+     feed with auto-play.
+  3. As a consumer, I want to view Stories by tapping profile rings and
+     swiping between them.
+  4. As a consumer, I want to explore trending content on the Discover
+     page with personalised suggestions.
+
+7.4 SOCIAL INTERACTIONS
+------------------------
+  1. As a user, I want to like a post by double-tapping or tapping the
+     heart so I can show appreciation.
+  2. As a user, I want to comment on posts and reply to comments so I
+     can engage in conversations.
+  3. As a user, I want to save posts I like to a private collection so
+     I can revisit them later.
+  4. As a user, I want to follow other users so their content appears
+     in my feed.
+
+================================================================================
+8. RISKS & MITIGATIONS
+================================================================================
+
++-----------------------------------+---------+------------------------------+-------+
+| Risk                              | Level   | Mitigation                   | Owner |
++-----------------------------------+---------+------------------------------+-------+
+| App Store rejection due to        | Medium  | Pre-submission review vs     | PM    |
+| content policy                    |         | Apple/Google guidelines;     |       |
+|                                   |         | content moderation before    |       |
+|                                   |         | submission                   |       |
++-----------------------------------+---------+------------------------------+-------+
+| Performance issues on low-end     | High    | Performance budget enforced  | Eng   |
+| Android devices                   |         | from day 1; dedicated        |       |
+|                                   |         | low-end device testing       |       |
++-----------------------------------+---------+------------------------------+-------+
+| CDN costs exceeding budget        | Medium  | Adaptive quality serving;    | Infra |
+| during viral growth               |         | set CDN cost alerts and      |       |
+|                                   |         | automatic scaling caps       |       |
++-----------------------------------+---------+------------------------------+-------+
+| Video upload failures on slow     | High    | Chunked upload with          | Eng   |
+| connections                       |         | resumable uploads API;       |       |
+|                                   |         | offline queue for pending    |       |
++-----------------------------------+---------+------------------------------+-------+
+| Fake account / spam               | High    | Email verification required; | Safety|
+| proliferation                     |         | CAPTCHA on registration;     |       |
+|                                   |         | ML-based spam detection      |       |
++-----------------------------------+---------+------------------------------+-------+
+| Copyright infringement via        | Medium  | Audio fingerprinting;        | Legal |
+| uploaded content                  |         | DMCA takedown flow at launch |       |
++-----------------------------------+---------+------------------------------+-------+
+
+================================================================================
+9. DEPENDENCIES & ASSUMPTIONS
+================================================================================
+
+9.1 EXTERNAL DEPENDENCIES
+---------------------------
+  - Firebase / Supabase        : authentication, push notifications, real-time
+  - AWS S3 / Cloudflare R2     : media storage
+  - CloudFront / Cloudflare CDN: global media delivery
+  - Google Maps API            : location tagging (Explore page)
+  - Apple Sign In & Google Sign In OAuth
+  - App Store Connect & Google Play Console — distribution
+
+9.2 ASSUMPTIONS
+---------------
+  1. Flutter 3.16+ is used as the primary development framework
+  2. Backend services will be developed in parallel with the mobile app
+  3. All media is stored and served via CDN — no binary files in DB
+  4. The team has access to both iOS and Android test devices
+  5. Legal review for ToS and Privacy Policy completed before public launch
+
+================================================================================
+10. APPENDIX
+================================================================================
+
+10.1 GLOSSARY
+--------------
++----------------+-------------------------------------------------------------+
+| Term           | Definition                                                  |
++----------------+-------------------------------------------------------------+
+| Reel           | A short-form vertical video post, up to 60 seconds          |
+| Story          | A 24-hour ephemeral photo or video post to followers        |
+| Story Ring     | Coloured circle around avatar indicating unviewed story     |
+| Explore Feed   | Algorithm-driven content discovery grid on Explore tab      |
+| Highlight      | Permanent curated collection of past Stories on profile     |
+| P0             | Priority 0 — critical path, must ship in v1.0               |
+| P1             | Priority 1 — high importance, should ship in v1.0           |
+| P2             | Priority 2 — nice to have, may slip to v1.1                 |
+| DAU            | Daily Active Users                                          |
+| CDN            | Content Delivery Network — global edge servers              |
++----------------+-------------------------------------------------------------+
+
+================================================================================
+END OF DOCUMENT — PRD v1.0
+© 2026 VibeSnap Inc. All rights reserved. CONFIDENTIAL.
+================================================================================

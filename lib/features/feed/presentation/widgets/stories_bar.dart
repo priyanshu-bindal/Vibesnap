@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_icons.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'story_ring.dart';
+import 'your_story_ring.dart';
+import '../../../stories/presentation/bloc/stories_feed_bloc.dart';
+import '../../../stories/presentation/bloc/stories_feed_state.dart';
+import '../../../stories/presentation/pages/story_viewer_screen.dart';
+import '../../../stories/presentation/bloc/stories_feed_event.dart';
 
 class StoriesBar extends StatelessWidget {
   const StoriesBar({super.key});
@@ -7,158 +14,120 @@ class StoriesBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 104, // 64 ring + 8 padding + 16 text roughly
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: 10,
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return const _YourStoryItem();
-          }
-          return _StoryItem(index: index);
-        },
-      ),
-    );
-  }
-}
-
-class _YourStoryItem extends StatelessWidget {
-  const _YourStoryItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      height: 96,
+      child: Stack(
         children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              // Dashed ring effect using Container for now
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                    width: 2,
-                    style: BorderStyle.solid, // Should be dashed, keeping solid for simplicity
-                  ),
-                ),
-              ),
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                ),
-                child: Icon(
-                  AppIcons.profileOutline,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.add,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          BlocBuilder<StoriesFeedBloc, StoriesFeedState>(
+            builder: (context, state) {
+              if (state is StoriesFeedLoading || state is StoriesFeedInitial) {
+                return _buildLoading();
+              }
+              
+              if (state is StoriesFeedLoaded) {
+                return ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(left: 12, right: 40), // Extra right padding for gradient fade
+                  itemCount: state.stories.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return const Padding(
+                        padding: EdgeInsets.only(right: 8.0),
+                        child: YourStoryRing(),
+                      );
+                    }
+                    
+                    final userIndex = index - 1;
+                    final user = state.stories[userIndex];
+                    final isViewed = state.viewedUserIds.contains(user.id);
+                    
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: StoryRing(
+                        user: user,
+                        isViewed: isViewed,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StoryViewerScreen(
+                                storyUsers: state.stories,
+                                initialUserIndex: userIndex,
+                              ),
+                            ),
+                          ).then((_) {
+                            if (context.mounted) {
+                              context.read<StoriesFeedBloc>().add(StoryViewedEvent(user.id));
+                            }
+                          });
+                        },
+                      ),
+                    );
+                  },
+                );
+              }
+              
+              return const SizedBox();
+            },
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Your Story',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StoryItem extends StatelessWidget {
-  final int index;
-
-  const _StoryItem({required this.index});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: index % 3 != 0
-                  ? LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.primary,
-                        Theme.of(context).colorScheme.secondary,
-                      ],
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                    )
-                  : null,
-              border: index % 3 == 0
-                  ? Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      width: 2,
-                    )
-                  : null,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(3.0),
+          
+          // Fade gradient at right edge
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 32,
+            child: IgnorePointer(
               child: Container(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.surface,
-                    width: 2,
-                  ),
-                ),
-                child: CircleAvatar(
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: Icon(
-                    AppIcons.profileOutline,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+                      Theme.of(context).colorScheme.surface,
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'user_$index',
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLoading() {
+    return ListView.builder(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(left: 12, right: 8),
+      itemCount: 4,
+      itemBuilder: (context, index) {
+        return Padding(
+          padding: const EdgeInsets.only(right: 8.0),
+          child: SizedBox(
+            width: 72,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade800,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: 48,
+                  height: 8,
+                  color: Colors.grey.shade800,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

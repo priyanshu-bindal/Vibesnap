@@ -1,11 +1,11 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import { prisma } from '../prisma';
+import prisma from '../prisma';
 import { redis } from '../redis';
 
 const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
   // GET /users/me
   fastify.get('/me', async (request, reply) => {
-    const userId = (request.user as any)?.userId;
+    const userId = (request as any).user?.userId;
     if (!userId) return reply.code(401).send({ error: 'Unauthorized' });
 
     const user = await prisma.user.findUnique({
@@ -16,7 +16,7 @@ const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
 
   // PATCH /users/me
   fastify.patch('/me', async (request, reply) => {
-    const userId = (request.user as any)?.userId;
+    const userId = (request as any).user?.userId;
     if (!userId) return reply.code(401).send({ error: 'Unauthorized' });
 
     const data = request.body as any; // Basic type cast
@@ -31,11 +31,11 @@ const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
 
   // GET /users/suggestions
   fastify.get('/suggestions', async (request, reply) => {
-    const userId = (request.user as any)?.userId;
+    const userId = (request as any).user?.userId;
     if (!userId) return reply.code(401).send({ error: 'Unauthorized' });
 
     const users = await prisma.$queryRaw`
-      SELECT id, username, display_name, avatar_url, bio, follower_count, following_count
+      SELECT id, username, display_name as "displayName", avatar_media_id as "avatarMediaId", bio, follower_count as "followerCount", following_count as "followingCount"
       FROM "users"
       WHERE id != ${userId}::uuid
       AND id NOT IN (
@@ -57,14 +57,14 @@ const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
       select: {
         id: true,
         username: true,
-        display_name: true,
-        avatar_url: true,
+        displayName: true,
+        avatarMediaId: true,
         bio: true,
-        website: true,
-        follower_count: true,
-        following_count: true,
-        post_count: true,
-        created_at: true,
+        websiteUrl: true,
+        followerCount: true,
+        followingCount: true,
+        postCount: true,
+        createdAt: true,
       },
     });
 
@@ -79,14 +79,14 @@ const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
 
   // POST /users/:id/follow
   fastify.post('/:id/follow', async (request, reply) => {
-    const followerId = (request.user as any)?.userId;
+    const followerId = (request as any).user?.userId;
     const followedId = (request.params as any).id;
     
     if (!followerId) return reply.code(401).send({ error: 'Unauthorized' });
     if (followerId === followedId) return reply.code(400).send({ error: 'Cannot follow yourself' });
 
     try {
-      await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx: any) => {
         await tx.userFollower.create({
           data: { follower_id: followerId, followed_id: followedId },
         });
@@ -114,13 +114,13 @@ const userRoutes: FastifyPluginAsync = async (fastify, opts) => {
 
   // DELETE /users/:id/follow
   fastify.delete('/:id/follow', async (request, reply) => {
-    const followerId = (request.user as any)?.userId;
+    const followerId = (request as any).user?.userId;
     const followedId = (request.params as any).id;
     
     if (!followerId) return reply.code(401).send({ error: 'Unauthorized' });
 
     try {
-      await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx: any) => {
         await tx.userFollower.delete({
           where: {
             follower_id_followed_id: { follower_id: followerId, followed_id: followedId },

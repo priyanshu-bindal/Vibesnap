@@ -68,4 +68,5 @@ class AppIcons {
   static final trash          = LucideIcons.trash;
   static final eye            = LucideIcons.eye;
   static final eyeOff         = LucideIcons.eyeOff;
+  static final music          = LucideIcons.music;
 }

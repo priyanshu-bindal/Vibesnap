@@ -104,7 +104,7 @@ class CreateOptionsSheet extends StatelessWidget {
             title: const Text('Post'),
             onTap: () {
               Navigator.pop(context);
-              context.push('/create/post');
+              context.push('/post/media');
             },
           ),
           ListTile(

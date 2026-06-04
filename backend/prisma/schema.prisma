@@ -22,6 +22,7 @@ model User {
   postCount       Int       @default(0) @map("post_count")
   followerCount   Int       @default(0) @map("follower_count")
   followingCount  Int       @default(0) @map("following_count")
+  interests       Json?
   fcmToken        String?   @map("fcm_token")
   lastActiveAt    DateTime? @map("last_active_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz

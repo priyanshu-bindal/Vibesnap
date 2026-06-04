@@ -25,7 +25,7 @@ class _SplashScreenState extends State<SplashScreen> {
       if (token != null) {
         context.go('/home');
       } else {
-        context.go('/onboarding');
+        context.go('/login');
       }
     }
   }
